@@ -1,0 +1,45 @@
+<?php
+
+use App\Http\Controllers\AuditController;
+use App\Http\Controllers\ComputerController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\EnrollmentTokenController;
+use App\Http\Controllers\GroupController;
+use App\Http\Controllers\InstallScriptController;
+use App\Http\Controllers\PolicyController;
+use App\Http\Controllers\RequestController;
+use Illuminate\Support\Facades\Route;
+
+Route::redirect('/', '/dashboard')->name('home');
+
+Route::get('install/macos.sh', [InstallScriptController::class, 'macos'])->name('install.macos');
+Route::get('install/windows.ps1', [InstallScriptController::class, 'windows'])->name('install.windows');
+
+Route::middleware(['auth', 'verified'])->group(function () {
+    Route::get('dashboard', DashboardController::class)->name('dashboard');
+
+    Route::get('requests', [RequestController::class, 'index'])->name('requests.index');
+    Route::post('requests/{approvalRequest}/approve', [RequestController::class, 'approve'])->name('requests.approve');
+    Route::post('requests/{approvalRequest}/reject', [RequestController::class, 'reject'])->name('requests.reject');
+
+    Route::get('computers', [ComputerController::class, 'index'])->name('computers.index');
+    Route::get('computers/{computer}', [ComputerController::class, 'show'])->name('computers.show');
+    Route::patch('computers/{computer}', [ComputerController::class, 'update'])->name('computers.update');
+    Route::delete('computers/{computer}', [ComputerController::class, 'destroy'])->name('computers.destroy');
+
+    Route::get('groups', [GroupController::class, 'index'])->name('groups.index');
+    Route::post('groups', [GroupController::class, 'store'])->name('groups.store');
+    Route::patch('groups/{group}', [GroupController::class, 'update'])->name('groups.update');
+    Route::delete('groups/{group}', [GroupController::class, 'destroy'])->name('groups.destroy');
+    Route::post('groups/{group}/tokens', [EnrollmentTokenController::class, 'store'])->name('groups.tokens.store');
+    Route::delete('tokens/{token}', [EnrollmentTokenController::class, 'destroy'])->name('tokens.destroy');
+
+    Route::get('policies', [PolicyController::class, 'index'])->name('policies.index');
+    Route::post('policies', [PolicyController::class, 'store'])->name('policies.store');
+    Route::delete('policies/{policy}', [PolicyController::class, 'destroy'])->name('policies.destroy');
+
+    Route::get('audit', [AuditController::class, 'index'])->name('audit.index');
+    Route::get('audit/export', [AuditController::class, 'export'])->name('audit.export');
+});
+
+require __DIR__.'/settings.php';

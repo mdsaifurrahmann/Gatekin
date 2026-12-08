@@ -1,0 +1,32 @@
+[package]
+name = "gatekin-platform"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+tracing.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_System_Threading",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_RemoteDesktop",
+    "Win32_System_SystemInformation",
+    "Win32_Security",
+    "Win32_UI_WindowsAndMessaging",
+] }
+windows-service = "0.7"
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

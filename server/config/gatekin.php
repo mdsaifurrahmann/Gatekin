@@ -1,0 +1,19 @@
+<?php
+
+return [
+    'signing_key' => env('GATEKIN_SIGNING_KEY'),
+    'poll_interval' => (int) env('GATEKIN_POLL_INTERVAL', 60),
+    'fast_poll_interval' => (int) env('GATEKIN_FAST_POLL_INTERVAL', 5),
+    'fast_poll_minutes' => (int) env('GATEKIN_FAST_POLL_MINUTES', 10),
+    'clock_skew' => (int) env('GATEKIN_CLOCK_SKEW', 300),
+    'learning_days' => (int) env('GATEKIN_LEARNING_DAYS', 7),
+    'agent_download_url' => env('GATEKIN_AGENT_DOWNLOAD_URL', 'https://github.com/codebumble/gatekin/releases/latest/download'),
+    'vapid' => [
+        'public_key' => env('GATEKIN_VAPID_PUBLIC_KEY'),
+        'private_key' => env('GATEKIN_VAPID_PRIVATE_KEY'),
+        'subject' => env('GATEKIN_VAPID_SUBJECT') ?: (str_starts_with((string) env('APP_URL'), 'https://')
+            ? env('APP_URL')
+            : 'mailto:'.env('MAIL_FROM_ADDRESS', 'admin@example.com')),
+    ],
+    'event_retention_days' => (int) env('GATEKIN_EVENT_RETENTION_DAYS', 180),
+];

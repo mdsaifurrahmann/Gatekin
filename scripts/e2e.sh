@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+# Full loop against a live server: enroll, block, request, approve, run.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+WORK="$(mktemp -d)"
+PORT="${GATEKIN_E2E_PORT:-8099}"
+URL="http://127.0.0.1:$PORT"
+AGENT="$ROOT/agent/target/debug/gatekin"
+DATA="$WORK/agent"
+APPS="$WORK/apps"
+DB="$WORK/e2e.sqlite"
+PIDS=()
+
+cleanup() {
+    for pid in "${PIDS[@]:-}"; do
+        [ -n "$pid" ] || continue
+        pkill -P "$pid" 2>/dev/null || true
+        kill "$pid" 2>/dev/null || true
+    done
+    if [ "${KEEP_WORK:-0}" = "1" ]; then echo "Kept $WORK"; else rm -rf "$WORK"; fi
+}
+trap cleanup EXIT
+
+step() { printf '\n\033[1m%s\033[0m\n' "$*"; }
+pass() { printf '  \033[32m✓\033[0m %s\n' "$*"; }
+fail() {
+    printf '  \033[31m✗ %s\033[0m\n' "$*"
+    echo "--- agent log"; tail -n 40 "$WORK/agent.log" 2>/dev/null || true
+    echo "--- server log"; tail -n 40 "$WORK/server.log" 2>/dev/null || true
+    exit 1
+}
+eventually() {
+    local tries="$1"; shift
+    for _ in $(seq "$tries"); do
+        if "$@"; then return 0; fi
+        sleep 0.5
+    done
+    return 1
+}
+sql() { php -r '$p = new PDO("sqlite:".$argv[1]); echo $p->query($argv[2])->fetchColumn();' "$DB" "$1"; }
+
+step "Build agent"
+(cd "$ROOT/agent" && cargo build --quiet)
+pass "built $AGENT"
+
+step "Start server"
+if curl -fsS -o /dev/null "$URL" 2>/dev/null; then fail "port $PORT is already in use"; fi
+cd "$ROOT/server"
+export APP_ENV=testing APP_DEBUG=true APP_URL="$URL"
+export APP_KEY="base64:$(php -r 'echo base64_encode(random_bytes(32));')"
+export DB_CONNECTION=sqlite DB_DATABASE="$DB"
+export CACHE_STORE=file SESSION_DRIVER=file QUEUE_CONNECTION=sync MAIL_MAILER=log
+export GATEKIN_POLL_INTERVAL=2 GATEKIN_FAST_POLL_INTERVAL=1
+export GATEKIN_SIGNING_KEY="$(php artisan gatekin:keys --show)"
+touch "$DB"
+php artisan migrate --force --quiet
+php artisan db:seed --force --quiet
+TOKEN="$(php artisan gatekin:group E2E --mode=secure --token)"
+php artisan serve --host=127.0.0.1 --port="$PORT" >"$WORK/server.log" 2>&1 &
+PIDS+=($!)
+disown
+eventually 40 curl -fsS -o /dev/null "$URL/up" 2>/dev/null || fail "server did not start"
+pass "server on $URL with group E2E in secure mode"
+
+step "Enroll agent"
+"$AGENT" enroll --server "$URL" --token "$TOKEN" --data-dir "$DATA" | sed 's/^/  /'
+[ "$(sql "select count(*) from computers")" -ge 1 ] || fail "computer not registered"
+pass "computer registered"
+
+step "Compile an unsigned test program"
+mkdir -p "$APPS"
+printf '#include <unistd.h>\nint main(void) { sleep(60); return 0; }\n' >"$WORK/game.c"
+cc -o "$APPS/crack-game" "$WORK/game.c"
+pass "$APPS/crack-game"
+
+step "Run agent (user mode, scoped to the test folder)"
+"$AGENT" run --data-dir "$DATA" --user-mode --only-under "$APPS" --no-prompt --scan-ms 50 >"$WORK/agent.log" 2>&1 &
+PIDS+=($!)
+disown
+agent_status() { "$AGENT" status --data-dir "$DATA" 2>/dev/null || true; }
+synced_secure() { [[ "$(agent_status)" =~ Mode\ +secure ]]; }
+eventually 40 synced_secure || fail "agent never received the secure policy"
+pass "agent enforces secure mode"
+
+step "Unapproved program is killed"
+"$APPS/crack-game" &
+GAME=$!
+set +e
+wait "$GAME" 2>/dev/null
+CODE=$?
+set -e
+[ "$CODE" -eq 137 ] || fail "expected SIGKILL (137), got exit $CODE"
+pass "killed with SIGKILL"
+blocked_reported() { [ "$(sql "select count(*) from events where action = 'blocked' and path like '%crack-game'")" -ge 1 ]; }
+eventually 40 blocked_reported || fail "blocked event never reached the server"
+pass "blocked event is in the audit log"
+
+step "Worker asks for approval"
+OUT="$("$AGENT" request "$APPS/crack-game" --reason "E2E: needed for the client demo" --data-dir "$DATA")"
+UUID="$(echo "$OUT" | awk '{print $2}')"
+[ "$(sql "select status from approval_requests where uuid = '$UUID'")" = "pending" ] || fail "request not pending on server"
+pass "request $UUID is pending"
+
+step "IT approves"
+php artisan gatekin:approve "$UUID" | sed 's/^/  /'
+
+step "Approved program runs"
+runs_now() {
+    "$APPS/crack-game" &
+    local pid=$!
+    sleep 1
+    if kill -0 "$pid" 2>/dev/null; then kill "$pid"; wait "$pid" 2>/dev/null || true; return 0; fi
+    wait "$pid" 2>/dev/null || true
+    return 1
+}
+eventually 20 runs_now || fail "approved program is still blocked"
+pass "program stays running after approval"
+resolved() { [[ "$(agent_status)" == *"0 open requests"* ]]; }
+eventually 20 resolved || fail "agent did not record the decision"
+pass "agent recorded the decision"
+
+step "Status"
+"$AGENT" status --data-dir "$DATA" | sed 's/^/  /'
+printf '\n\033[32mE2E passed\033[0m\n'

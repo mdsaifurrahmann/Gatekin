@@ -1,0 +1,1309 @@
+{
+  "project": "GATEKIN",
+  "modules": [
+    {
+      "key": "devops",
+      "name": "Platform & DevOps",
+      "description": "Monorepo, CI, releases, Hostinger deployment."
+    },
+    {
+      "key": "api",
+      "name": "Server Core & Agent API",
+      "description": "Enrollment, signed sync, event ingest, device auth."
+    },
+    {
+      "key": "policy",
+      "name": "Policy Engine",
+      "description": "Rules, scopes, application catalog, signed policy bundles."
+    },
+    {
+      "key": "cockpit",
+      "name": "Admin Cockpit",
+      "description": "Dashboard UI for IT: overview, computers, requests, policies."
+    },
+    {
+      "key": "approvals",
+      "name": "Approvals & Notifications",
+      "description": "Request flow, Web Push, email, digests."
+    },
+    {
+      "key": "agentcore",
+      "name": "Agent Core",
+      "description": "Rust service, sync client, outbox, IPC, tray, auto-update."
+    },
+    {
+      "key": "win",
+      "name": "Enforcement - Windows",
+      "description": "ETW process control, msiexec gate, WDAC, installer policies."
+    },
+    {
+      "key": "mac",
+      "name": "Enforcement - macOS",
+      "description": "Process scan, audit pipe, pkg gate, signature checks."
+    },
+    {
+      "key": "tamper",
+      "name": "Tamper Protection & Persistence",
+      "description": "Watchdog pair, autostart, ACLs, uninstall and break-glass codes."
+    },
+    {
+      "key": "audit",
+      "name": "Audit & Reporting",
+      "description": "Unified audit, inventory, alerts, reports."
+    },
+    {
+      "key": "storage",
+      "name": "Storage Control",
+      "description": "USB mass storage control with device allowlist."
+    },
+    {
+      "key": "web",
+      "name": "Web Control",
+      "description": "Domain and category blocking at the agent."
+    },
+    {
+      "key": "ringfence",
+      "name": "Ringfencing & Elevation",
+      "description": "App containment and approved elevation."
+    },
+    {
+      "key": "quality",
+      "name": "Quality & Testing",
+      "description": "Test harnesses, E2E, UAT, usability, security scans."
+    },
+    {
+      "key": "docs",
+      "name": "Docs & Open Source",
+      "description": "README, guides, contributing, security policy, catalog."
+    }
+  ],
+  "cycles": [
+    {
+      "key": "c1",
+      "name": "Cycle 1 - Foundations",
+      "start_date": "2026-12-14",
+      "end_date": "2026-12-27",
+      "description": "Monorepo, CI, schema, enrollment and sync skeleton on both sides."
+    },
+    {
+      "key": "c2",
+      "name": "Cycle 2 - Enforcement MVP",
+      "start_date": "2026-12-28",
+      "end_date": "2027-01-10",
+      "description": "Signed policies, rule engine, macOS and Windows process control."
+    },
+    {
+      "key": "c3",
+      "name": "Cycle 3 - Approval loop",
+      "start_date": "2027-01-11",
+      "end_date": "2027-01-24",
+      "description": "Tray, requests, approvals inbox, Web Push, fast poll."
+    },
+    {
+      "key": "c4",
+      "name": "Cycle 4 - Persistence & installers",
+      "start_date": "2027-01-25",
+      "end_date": "2027-02-07",
+      "description": "Watchdog, autostart, tamper, installer gates, learning and installation mode."
+    },
+    {
+      "key": "c5",
+      "name": "Cycle 5 - Audit & insight",
+      "start_date": "2027-02-08",
+      "end_date": "2027-02-21",
+      "description": "Unified audit, inventory, catalog, alerts, reports."
+    },
+    {
+      "key": "c6",
+      "name": "Cycle 6 - Storage & web control",
+      "start_date": "2027-02-22",
+      "end_date": "2027-03-07",
+      "description": "USB control, web blocking, hardening report."
+    },
+    {
+      "key": "c7",
+      "name": "Cycle 7 - Pilot & v1.0",
+      "start_date": "2027-03-08",
+      "end_date": "2027-03-21",
+      "description": "Installers, Hostinger deploy, UAT, usability, docs, release."
+    }
+  ],
+  "labels": [
+    "backend",
+    "frontend",
+    "agent",
+    "macos",
+    "windows",
+    "design",
+    "test",
+    "security",
+    "devops",
+    "docs"
+  ],
+  "work_items": [
+    {
+      "title": "Set up monorepo with server, agent, docs and plane folders",
+      "module": "devops",
+      "cycle": "c1",
+      "priority": "urgent",
+      "labels": [
+        "devops"
+      ],
+      "story": "As a contributor, I want one repository with a clear layout so I can find and change any part of Gatekin.",
+      "acceptance": [
+        "Layout matches docs/architecture.md section 3",
+        "Root README explains how to run server and agent",
+        "EditorConfig and gitignore cover PHP, Node and Rust"
+      ],
+      "doc": "docs/architecture.md#3-repository-layout"
+    },
+    {
+      "title": "CI pipeline for server lint, static analysis and tests",
+      "module": "devops",
+      "cycle": "c1",
+      "priority": "urgent",
+      "labels": [
+        "devops",
+        "test"
+      ],
+      "story": "As a maintainer, I want every push checked so regressions never reach main.",
+      "acceptance": [
+        "Pint, Larastan, Vite+ check, tsc and Pest run on push and PR",
+        "Job fails on any warning",
+        "Runs in under 5 minutes"
+      ],
+      "doc": "docs/testing.md"
+    },
+    {
+      "title": "CI pipeline for agent fmt, clippy and tests on macOS and Windows",
+      "module": "devops",
+      "cycle": "c1",
+      "priority": "urgent",
+      "labels": [
+        "devops",
+        "test"
+      ],
+      "story": "As a maintainer, I want the agent built and tested on both target OSes on every push.",
+      "acceptance": [
+        "Matrix: macos-latest, windows-latest",
+        "cargo fmt --check, clippy -D warnings, cargo test",
+        "Artifacts uploaded for main branch"
+      ],
+      "doc": "docs/testing.md"
+    },
+    {
+      "title": "Database schema for computers, groups, policies, events, requests",
+      "module": "api",
+      "cycle": "c1",
+      "priority": "urgent",
+      "labels": [
+        "backend"
+      ],
+      "story": "As a developer, I want the core schema in migrations so features build on a stable model.",
+      "acceptance": [
+        "Migrations and factories for all tables in architecture 5.3",
+        "Indexes on computer_id + occurred_at for events",
+        "Runs on MySQL 8 and SQLite"
+      ],
+      "doc": "docs/architecture.md#53-data-model"
+    },
+    {
+      "title": "Agent enrollment endpoint with group enrollment tokens",
+      "module": "api",
+      "cycle": "c1",
+      "priority": "urgent",
+      "labels": [
+        "backend",
+        "security"
+      ],
+      "story": "As IT, I want a computer to join a group with a single token so rollout is one command.",
+      "acceptance": [
+        "POST /api/agent/v1/enroll exchanges token for device id and secret",
+        "Secret stored hashed, returned once",
+        "Tokens can expire, be revoked and have a max use count",
+        "Pest feature tests cover valid, expired, revoked and exhausted tokens"
+      ],
+      "doc": "docs/architecture.md#52-agent-api-apiagentv1"
+    },
+    {
+      "title": "HMAC request signing and device guard for the agent API",
+      "module": "api",
+      "cycle": "c1",
+      "priority": "urgent",
+      "labels": [
+        "backend",
+        "security"
+      ],
+      "story": "As a security owner, I want every agent call authenticated and replay-proof.",
+      "acceptance": [
+        "Signature over method, path, timestamp, nonce, body hash",
+        "Rejects skew over 5 minutes and reused nonces",
+        "Unit tests for canonical string and verifier"
+      ],
+      "doc": "docs/architecture.md#52-agent-api-apiagentv1"
+    },
+    {
+      "title": "Sync endpoint with heartbeat and policy hash negotiation",
+      "module": "api",
+      "cycle": "c1",
+      "priority": "urgent",
+      "labels": [
+        "backend"
+      ],
+      "story": "As the agent, I want one call that reports my health and gets what changed.",
+      "acceptance": [
+        "Updates last_seen_at, versions, mode",
+        "Returns bundle only when hash differs",
+        "Returns pending commands and request decisions"
+      ],
+      "doc": "docs/architecture.md#52-agent-api-apiagentv1"
+    },
+    {
+      "title": "Rust workspace with core, client, platform, service, watchdog, tray and ctl crates",
+      "module": "agentcore",
+      "cycle": "c1",
+      "priority": "urgent",
+      "labels": [
+        "agent"
+      ],
+      "story": "As a contributor, I want a clear crate split so platform code never leaks into the rule engine.",
+      "acceptance": [
+        "Workspace builds on macOS and Windows",
+        "core and client have no OS-specific code",
+        "Shared lints configured at workspace level"
+      ],
+      "doc": "docs/architecture.md#4-agent"
+    },
+    {
+      "title": "Agent sync client with HMAC signing and SQLite outbox",
+      "module": "agentcore",
+      "cycle": "c1",
+      "priority": "urgent",
+      "labels": [
+        "agent"
+      ],
+      "story": "As the agent, I want to talk to the server reliably even when offline.",
+      "acceptance": [
+        "Signed requests match the server verifier",
+        "Events persist in SQLite until acknowledged",
+        "wiremock tests for retry, backoff and auth failure"
+      ],
+      "doc": "docs/architecture.md#46-local-storage"
+    },
+    {
+      "title": "gatekinctl enroll and status commands",
+      "module": "agentcore",
+      "cycle": "c1",
+      "priority": "high",
+      "labels": [
+        "agent"
+      ],
+      "story": "As IT, I want to enroll and inspect an agent from the terminal.",
+      "acceptance": [
+        "gatekinctl enroll --server URL --token T",
+        "gatekinctl status prints mode, policy version, last sync",
+        "Exit codes documented"
+      ],
+      "doc": null
+    },
+    {
+      "title": "Cockpit shell: navigation, design tokens, typography, dark mode",
+      "module": "cockpit",
+      "cycle": "c1",
+      "priority": "high",
+      "labels": [
+        "frontend",
+        "design"
+      ],
+      "story": "As IT, I want a calm, fast cockpit that makes the important things obvious.",
+      "acceptance": [
+        "Sidebar with Overview, Requests, Computers, Groups, Applications, Policies, Audit, Settings",
+        "Geist and Geist Mono, one accent, semantic allow/deny colours",
+        "Light and dark mode pass WCAG AA contrast"
+      ],
+      "doc": "docs/architecture.md#6-admin-cockpit"
+    },
+    {
+      "title": "Policy rule model with scopes, matchers, effects, priority and expiry",
+      "module": "policy",
+      "cycle": "c2",
+      "priority": "urgent",
+      "labels": [
+        "backend"
+      ],
+      "story": "As IT, I want to express allow and deny decisions precisely and temporarily.",
+      "acceptance": [
+        "Matchers: sha256, publisher, path, application",
+        "Effects: allow, deny, ringfence",
+        "Global, group, computer scopes with priority",
+        "Expiry and weekly schedule"
+      ],
+      "doc": "docs/architecture.md#42-enforcement-pipeline"
+    },
+    {
+      "title": "Ed25519 signed policy bundles built per computer",
+      "module": "policy",
+      "cycle": "c2",
+      "priority": "urgent",
+      "labels": [
+        "backend",
+        "security"
+      ],
+      "story": "As a security owner, I want policies that cannot be altered on disk.",
+      "acceptance": [
+        "Canonical JSON bundle per computer",
+        "Signed with server key via libsodium",
+        "Rebuilt by queued job when rules change",
+        "Unit tests for canonicalisation and signature"
+      ],
+      "doc": "docs/architecture.md#54-policy-bundles"
+    },
+    {
+      "title": "Rule evaluation engine in agent core",
+      "module": "agentcore",
+      "cycle": "c2",
+      "priority": "urgent",
+      "labels": [
+        "agent"
+      ],
+      "story": "As the agent, I want deterministic, fast decisions for every process.",
+      "acceptance": [
+        "First-match order from architecture 4.2",
+        "Under 50 microseconds per cached decision",
+        "Property tests for ordering and expiry"
+      ],
+      "doc": "docs/architecture.md#42-enforcement-pipeline"
+    },
+    {
+      "title": "Bundle verification and last-known-good fallback",
+      "module": "agentcore",
+      "cycle": "c2",
+      "priority": "urgent",
+      "labels": [
+        "agent",
+        "security"
+      ],
+      "story": "As a security owner, I want a tampered policy file to never weaken enforcement.",
+      "acceptance": [
+        "Invalid signature keeps last valid bundle",
+        "No bundle at all means learning mode, never silent allow-all in secure mode",
+        "Tests with tampered and truncated bundles"
+      ],
+      "doc": null
+    },
+    {
+      "title": "Binary identity: SHA-256 with cache by path, file id, size and mtime",
+      "module": "agentcore",
+      "cycle": "c2",
+      "priority": "high",
+      "labels": [
+        "agent"
+      ],
+      "story": "As the agent, I want hashing to cost almost nothing on repeat launches.",
+      "acceptance": [
+        "Cache hit avoids re-reading the file",
+        "Cache invalidates on change",
+        "Benchmarks recorded in CI"
+      ],
+      "doc": null
+    },
+    {
+      "title": "macOS process monitor and suspend-evaluate-kill loop",
+      "module": "mac",
+      "cycle": "c2",
+      "priority": "urgent",
+      "labels": [
+        "agent",
+        "macos"
+      ],
+      "story": "As IT, I want unapproved apps on Macs stopped immediately.",
+      "acceptance": [
+        "proc_listallpids scan every 100 ms",
+        "SIGSTOP, evaluate, SIGKILL or SIGCONT",
+        "Audit pipe exec events used when available",
+        "Functional test spawns a binary and expects termination"
+      ],
+      "doc": "docs/architecture.md#44-platform-enforcement-layers-without-signing"
+    },
+    {
+      "title": "macOS code signature and Team ID extraction",
+      "module": "mac",
+      "cycle": "c2",
+      "priority": "high",
+      "labels": [
+        "agent",
+        "macos"
+      ],
+      "story": "As IT, I want to allow apps by developer instead of by every version's hash.",
+      "acceptance": [
+        "Team ID and signing identifier for bundles and binaries",
+        "Apple platform binaries detected",
+        "Invalid signatures reported as unsigned"
+      ],
+      "doc": null
+    },
+    {
+      "title": "Windows ETW process monitor and suspend-evaluate-terminate loop",
+      "module": "win",
+      "cycle": "c2",
+      "priority": "urgent",
+      "labels": [
+        "agent",
+        "windows"
+      ],
+      "story": "As IT, I want unapproved programs on Windows stopped immediately.",
+      "acceptance": [
+        "Real-time Kernel-Process ETW session as SYSTEM",
+        "NtSuspendProcess, evaluate, TerminateProcess or resume",
+        "Fallback to WMI when ETW session fails",
+        "Functional test on windows-latest"
+      ],
+      "doc": "docs/architecture.md#44-platform-enforcement-layers-without-signing"
+    },
+    {
+      "title": "Windows Authenticode signer extraction",
+      "module": "win",
+      "cycle": "c2",
+      "priority": "high",
+      "labels": [
+        "agent",
+        "windows"
+      ],
+      "story": "As IT, I want publisher rules on Windows.",
+      "acceptance": [
+        "WinVerifyTrust result and signer subject",
+        "Catalog-signed system files handled",
+        "Unsigned files reported as such"
+      ],
+      "doc": null
+    },
+    {
+      "title": "Event ingest endpoint with idempotent batches",
+      "module": "api",
+      "cycle": "c2",
+      "priority": "urgent",
+      "labels": [
+        "backend"
+      ],
+      "story": "As IT, I want every agent decision stored once and searchable.",
+      "acceptance": [
+        "POST /events accepts gzip batches up to 1000",
+        "Duplicate UUIDs ignored",
+        "Pest tests for batching and validation"
+      ],
+      "doc": null
+    },
+    {
+      "title": "Policies page: ordered rules per scope with create, edit, expire",
+      "module": "cockpit",
+      "cycle": "c2",
+      "priority": "high",
+      "labels": [
+        "frontend"
+      ],
+      "story": "As IT, I want to see and change exactly what is allowed where.",
+      "acceptance": [
+        "Table grouped by scope with priority drag",
+        "Create dialog with matcher helpers",
+        "Expired rules shown muted"
+      ],
+      "doc": null
+    },
+    {
+      "title": "Computers list and detail with live status",
+      "module": "cockpit",
+      "cycle": "c2",
+      "priority": "high",
+      "labels": [
+        "frontend"
+      ],
+      "story": "As IT, I want to see every computer's state at a glance.",
+      "acceptance": [
+        "Online, offline, tamper badges",
+        "Mode switch with confirmation",
+        "Recent events on detail page"
+      ],
+      "doc": null
+    },
+    {
+      "title": "Tray app with protected status and request list",
+      "module": "agentcore",
+      "cycle": "c3",
+      "priority": "urgent",
+      "labels": [
+        "agent",
+        "frontend"
+      ],
+      "story": "As a worker, I want to know Gatekin is protecting me and where my requests stand.",
+      "acceptance": [
+        "Tray icon with status",
+        "Requests list with live status",
+        "Relaunched by watchdog if closed"
+      ],
+      "doc": null
+    },
+    {
+      "title": "Block dialog with Request approval and reason",
+      "module": "agentcore",
+      "cycle": "c3",
+      "priority": "urgent",
+      "labels": [
+        "agent",
+        "frontend",
+        "design"
+      ],
+      "story": "As a worker, I want to ask for an app without filing a ticket.",
+      "acceptance": [
+        "Shows app name, publisher, why it was blocked",
+        "Reason field, Send button",
+        "Works offline and sends later"
+      ],
+      "doc": null
+    },
+    {
+      "title": "Local IPC between service and tray with OS ACLs",
+      "module": "agentcore",
+      "cycle": "c3",
+      "priority": "urgent",
+      "labels": [
+        "agent",
+        "security"
+      ],
+      "story": "As a security owner, I want only the logged-in user's tray to talk to the service.",
+      "acceptance": [
+        "Unix socket 0600 per user on macOS",
+        "Named pipe with per-session DACL on Windows",
+        "Message schema versioned"
+      ],
+      "doc": null
+    },
+    {
+      "title": "Approval request API and model",
+      "module": "approvals",
+      "cycle": "c3",
+      "priority": "urgent",
+      "labels": [
+        "backend"
+      ],
+      "story": "As the agent, I want to file requests and poll their result.",
+      "acceptance": [
+        "POST /requests, GET /requests/{id}",
+        "Duplicate requests for the same file and user are merged",
+        "Fast-poll hint returned for 10 minutes"
+      ],
+      "doc": null
+    },
+    {
+      "title": "Requests inbox with keyboard approve and reject",
+      "module": "cockpit",
+      "cycle": "c3",
+      "priority": "urgent",
+      "labels": [
+        "frontend",
+        "design"
+      ],
+      "story": "As an approver, I want to clear the queue in seconds.",
+      "acceptance": [
+        "A approves, R rejects, J/K move",
+        "Scope picker: computer, group, everyone",
+        "Duration picker: once, 1 h, 1 day, 7 days, always",
+        "Note to worker"
+      ],
+      "doc": null
+    },
+    {
+      "title": "Decision creates scoped, time-limited policy and audit log",
+      "module": "approvals",
+      "cycle": "c3",
+      "priority": "urgent",
+      "labels": [
+        "backend"
+      ],
+      "story": "As IT, I want approvals to become rules automatically and be traceable.",
+      "acceptance": [
+        "Approve creates rule with chosen scope and expiry",
+        "Reject stores note for the tray",
+        "Audit log entry with approver"
+      ],
+      "doc": null
+    },
+    {
+      "title": "Web Push notifications for new requests (PWA)",
+      "module": "approvals",
+      "cycle": "c3",
+      "priority": "high",
+      "labels": [
+        "backend",
+        "frontend"
+      ],
+      "story": "As an approver, I want a phone or desktop notification when someone needs me.",
+      "acceptance": [
+        "VAPID keys generated at install",
+        "Service worker and subscription settings page",
+        "Sent from queue via cron"
+      ],
+      "doc": null
+    },
+    {
+      "title": "Email and webhook notifications",
+      "module": "approvals",
+      "cycle": "c3",
+      "priority": "medium",
+      "labels": [
+        "backend"
+      ],
+      "story": "As IT, I want notifications where my team already works.",
+      "acceptance": [
+        "Mail for new requests and tamper alerts",
+        "Slack and Telegram webhooks optional",
+        "Per-user notification preferences"
+      ],
+      "doc": null
+    },
+    {
+      "title": "Watchdog pair with mutual restart and restore",
+      "module": "tamper",
+      "cycle": "c4",
+      "priority": "urgent",
+      "labels": [
+        "agent",
+        "security"
+      ],
+      "story": "As IT, I want the agent to come back no matter how it was stopped.",
+      "acceptance": [
+        "Each process checks the other every 2 s",
+        "Restores missing binary or registration from sealed copy",
+        "Tamper event sent on restore"
+      ],
+      "doc": "docs/architecture.md#45-persistence-and-tamper-protection"
+    },
+    {
+      "title": "macOS launchd daemons, agent and file hardening",
+      "module": "tamper",
+      "cycle": "c4",
+      "priority": "urgent",
+      "labels": [
+        "agent",
+        "macos",
+        "security"
+      ],
+      "story": "As IT, I want the Mac agent to auto start and survive force quit.",
+      "acceptance": [
+        "LaunchDaemons with KeepAlive and RunAtLoad",
+        "Tray LaunchAgent",
+        "root:wheel ownership and schg flags"
+      ],
+      "doc": null
+    },
+    {
+      "title": "Windows services with recovery actions and hardened DACLs",
+      "module": "tamper",
+      "cycle": "c4",
+      "priority": "urgent",
+      "labels": [
+        "agent",
+        "windows",
+        "security"
+      ],
+      "story": "As IT, I want the Windows agent to auto start and resist admins stopping it.",
+      "acceptance": [
+        "Automatic start, restart on failure with 0 s delay",
+        "Service DACL denies stop and delete to Administrators",
+        "Install dir ACL denies write and delete"
+      ],
+      "doc": null
+    },
+    {
+      "title": "Uninstall code and offline break-glass challenge",
+      "module": "tamper",
+      "cycle": "c4",
+      "priority": "high",
+      "labels": [
+        "agent",
+        "backend",
+        "security"
+      ],
+      "story": "As IT, I want controlled removal and an emergency unlock without network.",
+      "acceptance": [
+        "Per-computer uninstall code from dashboard",
+        "Challenge-response unlock for N minutes",
+        "Both audited"
+      ],
+      "doc": null
+    },
+    {
+      "title": "Tamper detection on the server",
+      "module": "tamper",
+      "cycle": "c4",
+      "priority": "high",
+      "labels": [
+        "backend",
+        "security"
+      ],
+      "story": "As IT, I want to know when an agent goes silent or is tampered with.",
+      "acceptance": [
+        "Missed heartbeats raise offline then tamper",
+        "Policy hash mismatch raises alert",
+        "Alerts visible on Overview"
+      ],
+      "doc": null
+    },
+    {
+      "title": "macOS pkg installer gate",
+      "module": "mac",
+      "cycle": "c4",
+      "priority": "urgent",
+      "labels": [
+        "agent",
+        "macos"
+      ],
+      "story": "As IT, I want .pkg installs blocked unless approved.",
+      "acceptance": [
+        "Installer.app and installer argv parsed",
+        "Package hash checked against rules",
+        "Blocked install produces request-able item"
+      ],
+      "doc": null
+    },
+    {
+      "title": "Windows msiexec gate and Windows Installer policies",
+      "module": "win",
+      "cycle": "c4",
+      "priority": "urgent",
+      "labels": [
+        "agent",
+        "windows"
+      ],
+      "story": "As IT, I want MSI installs blocked unless approved.",
+      "acceptance": [
+        "msiexec command line parsed",
+        "MSI hash checked",
+        "DisableMSI and DisableUserInstalls applied"
+      ],
+      "doc": null
+    },
+    {
+      "title": "Install watchers for apps, Program Files and uninstall keys",
+      "module": "audit",
+      "cycle": "c4",
+      "priority": "high",
+      "labels": [
+        "agent"
+      ],
+      "story": "As IT, I want every installation recorded even when it was allowed.",
+      "acceptance": [
+        "install.detected events with name, version, publisher",
+        "Covers /Applications, ~/Applications, Program Files, AppData Programs",
+        "Optional quarantine of unapproved .app bundles"
+      ],
+      "doc": null
+    },
+    {
+      "title": "Learning mode with baseline review",
+      "module": "policy",
+      "cycle": "c4",
+      "priority": "urgent",
+      "labels": [
+        "backend",
+        "agent",
+        "frontend"
+      ],
+      "story": "As IT, I want to roll out without breaking what people already use.",
+      "acceptance": [
+        "Agent allows and records in learning mode",
+        "Baseline review page groups by application",
+        "One-click approve baseline and switch to secure"
+      ],
+      "doc": null
+    },
+    {
+      "title": "Installation mode for N minutes",
+      "module": "policy",
+      "cycle": "c4",
+      "priority": "high",
+      "labels": [
+        "backend",
+        "agent"
+      ],
+      "story": "As IT, I want to install software for someone without approving every file.",
+      "acceptance": [
+        "Mode with end time from dashboard",
+        "New binaries learned into a computer rule",
+        "Summary of learned files after window"
+      ],
+      "doc": null
+    },
+    {
+      "title": "Unified audit timeline with filters and CSV export",
+      "module": "audit",
+      "cycle": "c5",
+      "priority": "urgent",
+      "labels": [
+        "backend",
+        "frontend"
+      ],
+      "story": "As an auditor, I want one place to see everything that happened.",
+      "acceptance": [
+        "Filters: computer, user, type, action, date",
+        "Agent and admin events together",
+        "CSV export streamed"
+      ],
+      "doc": null
+    },
+    {
+      "title": "Installed software inventory",
+      "module": "audit",
+      "cycle": "c5",
+      "priority": "high",
+      "labels": [
+        "agent",
+        "backend",
+        "frontend"
+      ],
+      "story": "As IT, I want to know what software is on each computer.",
+      "acceptance": [
+        "Agent sends inventory daily and on change",
+        "Diff stored server side",
+        "Search across fleet"
+      ],
+      "doc": null
+    },
+    {
+      "title": "Application catalog with community definitions",
+      "module": "policy",
+      "cycle": "c5",
+      "priority": "high",
+      "labels": [
+        "backend",
+        "frontend"
+      ],
+      "story": "As IT, I want to approve Chrome once, not every Chrome version.",
+      "acceptance": [
+        "Applications grouping publisher and hash rules",
+        "Import catalog JSON from repo",
+        "Matcher suggestions on approval screen"
+      ],
+      "doc": null
+    },
+    {
+      "title": "Crack, keygen, torrent and game launcher presets",
+      "module": "policy",
+      "cycle": "c5",
+      "priority": "high",
+      "labels": [
+        "backend",
+        "security"
+      ],
+      "story": "As IT, I want the risky software we care most about denied and flagged by default.",
+      "acceptance": [
+        "Preset deny rules and alert rules",
+        "Name and hash patterns maintained in catalog",
+        "Alert raised on match"
+      ],
+      "doc": null
+    },
+    {
+      "title": "Alert rules and Overview alerts panel",
+      "module": "audit",
+      "cycle": "c5",
+      "priority": "high",
+      "labels": [
+        "backend",
+        "frontend"
+      ],
+      "story": "As IT, I want to be told about what matters, not everything.",
+      "acceptance": [
+        "Rules: tamper, offline, preset match, block spikes",
+        "Acknowledge and resolve",
+        "Push and email per rule"
+      ],
+      "doc": null
+    },
+    {
+      "title": "Weekly digest and retention pruning",
+      "module": "audit",
+      "cycle": "c5",
+      "priority": "medium",
+      "labels": [
+        "backend"
+      ],
+      "story": "As IT, I want a weekly summary and a database that does not grow forever.",
+      "acceptance": [
+        "Weekly email with blocks, requests, alerts",
+        "Events pruned after retention days",
+        "Both scheduled via cron"
+      ],
+      "doc": null
+    },
+    {
+      "title": "Hash reputation lookup on approval screen",
+      "module": "approvals",
+      "cycle": "c5",
+      "priority": "medium",
+      "labels": [
+        "backend"
+      ],
+      "story": "As an approver, I want a second opinion before I approve.",
+      "acceptance": [
+        "Optional VirusTotal key in settings",
+        "Result cached per hash",
+        "Shown next to the request"
+      ],
+      "doc": null
+    },
+    {
+      "title": "USB mass storage control with device allowlist",
+      "module": "storage",
+      "cycle": "c6",
+      "priority": "high",
+      "labels": [
+        "agent",
+        "security"
+      ],
+      "story": "As IT, I want to stop data and software coming in on USB sticks.",
+      "acceptance": [
+        "Block, read-only, allow modes",
+        "Per-serial allowlist",
+        "Windows policy and macOS DiskArbitration implementations"
+      ],
+      "doc": null
+    },
+    {
+      "title": "Storage page in cockpit",
+      "module": "storage",
+      "cycle": "c6",
+      "priority": "medium",
+      "labels": [
+        "frontend"
+      ],
+      "story": "As IT, I want to manage USB policy and see device events.",
+      "acceptance": [
+        "Policy per group",
+        "Device events list",
+        "Approve device from event"
+      ],
+      "doc": null
+    },
+    {
+      "title": "Web control via managed hosts block and browser DoH policies",
+      "module": "web",
+      "cycle": "c6",
+      "priority": "high",
+      "labels": [
+        "agent",
+        "security"
+      ],
+      "story": "As IT, I want social media and crack sites blocked on work computers.",
+      "acceptance": [
+        "Managed hosts section, re-asserted on change",
+        "Chrome, Edge, Firefox DoH disabled by policy",
+        "Presets: social, gaming, warez"
+      ],
+      "doc": null
+    },
+    {
+      "title": "Web page in cockpit with categories and custom domains",
+      "module": "web",
+      "cycle": "c6",
+      "priority": "medium",
+      "labels": [
+        "frontend"
+      ],
+      "story": "As IT, I want to pick categories and add domains.",
+      "acceptance": [
+        "Category toggles per group",
+        "Custom allow and deny lists",
+        "Blocked-domain events"
+      ],
+      "doc": null
+    },
+    {
+      "title": "Hardening report",
+      "module": "audit",
+      "cycle": "c6",
+      "priority": "medium",
+      "labels": [
+        "agent",
+        "backend",
+        "frontend"
+      ],
+      "story": "As IT, I want to find computers that weaken the setup.",
+      "acceptance": [
+        "Local admin present, Gatekeeper, SmartScreen, firewall, disk encryption",
+        "Per-computer and fleet view"
+      ],
+      "doc": null
+    },
+    {
+      "title": "macOS install script and unsigned pkg",
+      "module": "devops",
+      "cycle": "c7",
+      "priority": "urgent",
+      "labels": [
+        "devops",
+        "macos"
+      ],
+      "story": "As IT, I want to install on a Mac with one command.",
+      "acceptance": [
+        "curl | sudo sh install with token",
+        "No quarantine attribute set",
+        "Upgrade and uninstall paths"
+      ],
+      "doc": null
+    },
+    {
+      "title": "Windows install script and MSI",
+      "module": "devops",
+      "cycle": "c7",
+      "priority": "urgent",
+      "labels": [
+        "devops",
+        "windows"
+      ],
+      "story": "As IT, I want to install on Windows with one command or by GPO.",
+      "acceptance": [
+        "PowerShell one-liner",
+        "WiX MSI for GPO deployment",
+        "Defender exclusion guidance"
+      ],
+      "doc": null
+    },
+    {
+      "title": "Agent auto-update with Ed25519 release signatures",
+      "module": "agentcore",
+      "cycle": "c7",
+      "priority": "high",
+      "labels": [
+        "agent",
+        "security"
+      ],
+      "story": "As IT, I want agents to update themselves safely.",
+      "acceptance": [
+        "Release signed in CI",
+        "Verify, stage, swap via watchdog",
+        "Automatic rollback on failed health check"
+      ],
+      "doc": "docs/architecture.md#47-auto-update"
+    },
+    {
+      "title": "Hostinger deployment pipeline and guide",
+      "module": "devops",
+      "cycle": "c7",
+      "priority": "urgent",
+      "labels": [
+        "devops",
+        "docs"
+      ],
+      "story": "As IT, I want to deploy the server to shared hosting without guesswork.",
+      "acceptance": [
+        "CI builds release zip with vendor and assets",
+        "rsync deploy over SSH",
+        "Cron and document root guide"
+      ],
+      "doc": "docs/architecture.md#55-hosting-on-hostinger"
+    },
+    {
+      "title": "End-to-end test harness: enroll, block, request, approve, run",
+      "module": "quality",
+      "cycle": "c7",
+      "priority": "urgent",
+      "labels": [
+        "test"
+      ],
+      "story": "As a maintainer, I want the core promise tested on real binaries.",
+      "acceptance": [
+        "scripts/e2e.sh runs locally and in CI",
+        "macOS and Windows runners",
+        "Fails on any step regression"
+      ],
+      "doc": "docs/testing.md#end-to-end-harness"
+    },
+    {
+      "title": "UAT scenarios and pilot sign-off",
+      "module": "quality",
+      "cycle": "c7",
+      "priority": "high",
+      "labels": [
+        "test"
+      ],
+      "story": "As IT, I want to confirm Gatekin works for our team before rollout.",
+      "acceptance": [
+        "docs/uat.md with 15 scenarios",
+        "Pilot group of 5 computers for one week",
+        "Sign-off recorded"
+      ],
+      "doc": null
+    },
+    {
+      "title": "Usability test with IT and workers",
+      "module": "quality",
+      "cycle": "c7",
+      "priority": "high",
+      "labels": [
+        "test",
+        "design"
+      ],
+      "story": "As a product owner, I want evidence the workflow is easy.",
+      "acceptance": [
+        "5 tasks, 5 participants",
+        "SUS score recorded, target 80+",
+        "Findings turned into work items"
+      ],
+      "doc": null
+    },
+    {
+      "title": "Security review and dependency audits",
+      "module": "quality",
+      "cycle": "c7",
+      "priority": "high",
+      "labels": [
+        "security",
+        "test"
+      ],
+      "story": "As a security owner, I want known holes closed before v1.0.",
+      "acceptance": [
+        "composer, npm, cargo audit clean",
+        "Threat model reviewed",
+        "Pen-test checklist for API"
+      ],
+      "doc": "docs/threat-model.md"
+    },
+    {
+      "title": "Open source readiness: README, CONTRIBUTING, SECURITY, licence, code of conduct",
+      "module": "docs",
+      "cycle": "c7",
+      "priority": "high",
+      "labels": [
+        "docs"
+      ],
+      "story": "As a contributor, I want to understand how to use and improve Gatekin.",
+      "acceptance": [
+        "Quick start for server and agent",
+        "Security disclosure policy",
+        "Licence chosen and applied"
+      ],
+      "doc": null
+    },
+    {
+      "title": "Ringfencing: child-process rules",
+      "module": "ringfence",
+      "cycle": null,
+      "priority": "low",
+      "labels": [
+        "agent"
+      ],
+      "story": "As IT, I want trusted apps to not launch untrusted children.",
+      "acceptance": [
+        "Parent-child deny rules",
+        "Presets for Office and script hosts"
+      ],
+      "doc": null
+    },
+    {
+      "title": "Ringfencing: per-app network block on Windows",
+      "module": "ringfence",
+      "cycle": null,
+      "priority": "low",
+      "labels": [
+        "agent",
+        "windows"
+      ],
+      "story": "As IT, I want to cut internet access for specific apps.",
+      "acceptance": [
+        "Windows Firewall program rules managed by agent"
+      ],
+      "doc": null
+    },
+    {
+      "title": "Approved elevation for named apps",
+      "module": "ringfence",
+      "cycle": null,
+      "priority": "low",
+      "labels": [
+        "agent",
+        "security"
+      ],
+      "story": "As IT, I want to remove admin rights and still let people run approved admin tools.",
+      "acceptance": [
+        "Elevate on approval with time limit",
+        "Audited"
+      ],
+      "doc": null
+    },
+    {
+      "title": "Auto-approval rules for catalog apps",
+      "module": "approvals",
+      "cycle": null,
+      "priority": "low",
+      "labels": [
+        "backend"
+      ],
+      "story": "As IT, I want routine requests approved without me.",
+      "acceptance": [
+        "Publisher allowlist and minimum reputation",
+        "Escalate the rest"
+      ],
+      "doc": null
+    },
+    {
+      "title": "Windows App Control (WDAC) supplemental policy generation",
+      "module": "win",
+      "cycle": null,
+      "priority": "low",
+      "labels": [
+        "agent",
+        "windows",
+        "security"
+      ],
+      "story": "As IT, I want a preventive OS layer on Windows 11.",
+      "acceptance": [
+        "Policy from approved rules",
+        "Audit then enforce",
+        "CiTool deployment"
+      ],
+      "doc": null
+    },
+    {
+      "title": "Outdated software flags in inventory",
+      "module": "audit",
+      "cycle": null,
+      "priority": "low",
+      "labels": [
+        "backend"
+      ],
+      "story": "As IT, I want to know which apps need updates.",
+      "acceptance": [
+        "Version comparison against catalog"
+      ],
+      "doc": null
+    },
+    {
+      "title": "Multi-organization tenancy",
+      "module": "api",
+      "cycle": null,
+      "priority": "low",
+      "labels": [
+        "backend"
+      ],
+      "story": "As an MSP, I want to manage several companies.",
+      "acceptance": [
+        "Organization scoping on all models"
+      ],
+      "doc": null
+    },
+    {
+      "title": "Linux agent",
+      "module": "agentcore",
+      "cycle": null,
+      "priority": "low",
+      "labels": [
+        "agent"
+      ],
+      "story": "As IT, I want the same control on Linux.",
+      "acceptance": [
+        "fanotify-based enforcement"
+      ],
+      "doc": null
+    }
+  ]
+}

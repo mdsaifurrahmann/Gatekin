@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "gatekin-server",
+      "runtimeExecutable": "php",
+      "runtimeArgs": ["server/artisan", "serve", "--port=8077"],
+      "port": 8077
+    }
+  ]
+}
