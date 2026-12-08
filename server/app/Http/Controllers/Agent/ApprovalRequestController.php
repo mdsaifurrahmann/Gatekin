@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Agent;
 
+use App\Actions\AutoApproveRequest;
 use App\Enums\RequestStatus;
 use App\Events\ApprovalRequested;
 use App\Http\Controllers\Controller;
@@ -12,7 +13,7 @@ use Illuminate\Http\Request;
 
 class ApprovalRequestController extends Controller
 {
-    public function store(Request $request): JsonResponse
+    public function store(Request $request, AutoApproveRequest $autoApprove): JsonResponse
     {
         /** @var Computer $computer */
         $computer = $request->attributes->get('computer');
@@ -40,13 +41,15 @@ class ApprovalRequestController extends Controller
             'sha256' => strtolower($data['sha256']),
             'publisher' => $data['publisher'] ?? null,
             'reason' => $data['reason'] ?? null,
+            'status' => RequestStatus::Pending,
         ]);
 
         $computer->update(['fast_poll_until' => now()->addMinutes((int) config('gatekin.fast_poll_minutes'))]);
 
-        if ($approval->wasRecentlyCreated) {
+        if ($approval->wasRecentlyCreated && ! $autoApprove($approval)) {
             ApprovalRequested::dispatch($approval);
         }
+        $approval->refresh();
 
         return response()->json($this->present($approval), $approval->wasRecentlyCreated ? 201 : 200);
     }

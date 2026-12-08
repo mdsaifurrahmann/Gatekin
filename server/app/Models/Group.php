@@ -16,8 +16,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $description
  * @property ProtectionMode $mode
  * @property CarbonImmutable|null $learning_until
+ * @property bool $auto_approve_catalog
  */
-#[Fillable(['name', 'description', 'mode', 'learning_until'])]
+#[Fillable(['name', 'description', 'mode', 'learning_until', 'auto_approve_catalog'])]
 class Group extends Model
 {
     /** @use HasFactory<GroupFactory> */
@@ -26,6 +27,7 @@ class Group extends Model
     protected function casts(): array
     {
         return [
+            'auto_approve_catalog' => 'boolean',
             'mode' => ProtectionMode::class,
             'learning_until' => 'datetime',
         ];

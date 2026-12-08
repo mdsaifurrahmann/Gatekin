@@ -84,7 +84,7 @@ class RequestController extends Controller
             'computer' => ['id' => $r->computer->id, 'hostname' => $r->computer->hostname, 'os' => $r->computer->os, 'group' => $r->computer->group->name],
             'created_at' => $r->created_at->toIso8601String(),
             'decided_at' => $r->decided_at?->toIso8601String(),
-            'decided_by' => $r->decider?->name,
+            'decided_by' => $r->decider->name ?? ($r->decided_at ? 'Gatekin' : null),
             'decision_scope' => $r->decision_scope?->value,
             'decision_duration' => $r->decision_duration?->value,
             'decision_note' => $r->decision_note,

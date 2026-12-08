@@ -18,7 +18,7 @@ use InvalidArgumentException;
 
 final class DecideApprovalRequest
 {
-    public function approve(ApprovalRequest $request, User $user, PolicyScope $scope, DecisionDuration $duration, ?string $note = null, bool $byPublisher = false): Policy
+    public function approve(ApprovalRequest $request, ?User $user, PolicyScope $scope, DecisionDuration $duration, ?string $note = null, bool $byPublisher = false): Policy
     {
         $this->ensurePending($request);
 
@@ -40,7 +40,7 @@ final class DecideApprovalRequest
                 'priority' => 100,
                 'expires_at' => $duration->expiresAt(now()),
                 'notes' => "Approved from request by {$request->username} on {$computer->hostname}",
-                'created_by' => $user->id,
+                'created_by' => $user?->id,
             ]);
 
             $this->siblings($request, $scope, $byPublisher)->each(fn (ApprovalRequest $r) => $this->close($r, RequestStatus::Approved, $user, $scope, $duration, $note, $policy));
@@ -50,6 +50,7 @@ final class DecideApprovalRequest
                 'duration' => $duration->value,
                 'policy_id' => $policy->id,
                 'match' => $byPublisher ? 'publisher' : 'file',
+                'automatic' => $user === null,
             ]);
 
             return $policy;
@@ -77,11 +78,11 @@ final class DecideApprovalRequest
             ->get();
     }
 
-    private function close(ApprovalRequest $request, RequestStatus $status, User $user, ?PolicyScope $scope, ?DecisionDuration $duration, ?string $note, ?Policy $policy): void
+    private function close(ApprovalRequest $request, RequestStatus $status, ?User $user, ?PolicyScope $scope, ?DecisionDuration $duration, ?string $note, ?Policy $policy): void
     {
         $request->update([
             'status' => $status,
-            'decided_by' => $user->id,
+            'decided_by' => $user?->id,
             'decided_at' => now(),
             'decision_scope' => $scope,
             'decision_duration' => $duration,

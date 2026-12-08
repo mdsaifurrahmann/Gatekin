@@ -9,6 +9,7 @@ import { EmptyState, PageHeader, Section } from '@/components/gk/page-header';
 import { Segmented } from '@/components/gk/segmented';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
     Dialog,
     DialogClose,
@@ -47,6 +48,7 @@ type Group = {
     description: string | null;
     mode: 'learning' | 'monitor' | 'secure';
     learning_until: string | null;
+    auto_approve_catalog: boolean;
     computers_count: number;
     tokens: Token[];
 };
@@ -158,6 +160,31 @@ function GroupCard({
                         , then switches to secure mode automatically (
                         {timeAgo(group.learning_until).toLowerCase()}).
                     </p>
+                )}
+
+                {canManage && (
+                    <label className="flex items-start gap-2.5 text-sm">
+                        <Checkbox
+                            className="mt-0.5"
+                            checked={group.auto_approve_catalog}
+                            onCheckedChange={(checked) =>
+                                router.patch(
+                                    update(group.id).url,
+                                    { auto_approve_catalog: checked === true },
+                                    { preserveScroll: true },
+                                )
+                            }
+                        />
+                        <span>
+                            Approve catalog apps automatically
+                            <span className="block text-xs text-muted-foreground">
+                                Requests for apps signed by a publisher in the
+                                Applications catalog are allowed for this group
+                                without waiting for IT, unless VirusTotal flags
+                                them.
+                            </span>
+                        </span>
+                    </label>
                 )}
 
                 {group.computers_count > 0 && (

@@ -29,6 +29,7 @@ class GroupController extends Controller
                     'description' => $g->description,
                     'mode' => $g->mode->value,
                     'learning_until' => $g->learning_until?->toIso8601String(),
+                    'auto_approve_catalog' => $g->auto_approve_catalog,
                     'computers_count' => $g->computers_count,
                     'tokens' => $g->enrollmentTokens->map(fn (EnrollmentToken $t) => [
                         'id' => $t->id,
@@ -75,6 +76,7 @@ class GroupController extends Controller
             'name' => ['sometimes', 'string', 'max:80', Rule::unique('groups', 'name')->ignore($group)],
             'description' => ['sometimes', 'nullable', 'string', 'max:255'],
             'mode' => ['sometimes', Rule::enum(ProtectionMode::class)->except([ProtectionMode::Installation])],
+            'auto_approve_catalog' => ['sometimes', 'boolean'],
         ]);
 
         if (isset($data['mode'])) {
