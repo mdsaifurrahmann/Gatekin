@@ -47,8 +47,9 @@ The server runs on plain PHP hosting such as Hostinger:
 - Point the domain at `server/public` and use MySQL.
 - Set `APP_URL`, the database and mail settings, and `GATEKIN_SIGNING_KEY` (from `php artisan gatekin:keys --show`) in `.env`.
 - For browser push notifications, add the keys from `php artisan gatekin:vapid --show`.
+- To post alerts to chat, set any of `GATEKIN_SLACK_WEBHOOK_URL`, `GATEKIN_TELEGRAM_BOT_TOKEN` with `GATEKIN_TELEGRAM_CHAT_ID`, or `GATEKIN_WEBHOOK_URL` (generic JSON).
 - Add one cron job: `* * * * * php /path/to/server/artisan schedule:run`.
-  It sends queued emails, and prunes audit events older than `GATEKIN_EVENT_RETENTION_DAYS`.
+  It sends queued emails, the Monday 08:00 weekly digest, and prunes audit events older than `GATEKIN_EVENT_RETENTION_DAYS`.
 
 Agents only make outgoing HTTPS requests, so no open ports, websockets or workers are needed.
 
@@ -80,7 +81,7 @@ See [docs/testing.md](docs/testing.md) and [docs/uat.md](docs/uat.md).
 
 ## Contributing and security
 
-See [CONTRIBUTING.md](CONTRIBUTING.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md) and the [code of conduct](CODE_OF_CONDUCT.md).
 Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
 
 ## Licence

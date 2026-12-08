@@ -1,6 +1,7 @@
-import { Form, Head, router, usePage } from '@inertiajs/react';
+import { Form, Head, Link, router, usePage } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
+import BaselineController from '@/actions/App/Http/Controllers/BaselineController';
 import GroupController from '@/actions/App/Http/Controllers/GroupController';
 import { Pill } from '@/components/gk/pill';
 import { CopyField } from '@/components/gk/copy-field';
@@ -157,6 +158,15 @@ function GroupCard({
                         , then switches to secure mode automatically (
                         {timeAgo(group.learning_until).toLowerCase()}).
                     </p>
+                )}
+
+                {group.computers_count > 0 && (
+                    <Link
+                        href={BaselineController.show(group.id)}
+                        className="block text-xs font-medium text-primary hover:underline"
+                    >
+                        Review learned apps
+                    </Link>
                 )}
 
                 {primary ? (

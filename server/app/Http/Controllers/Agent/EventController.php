@@ -53,8 +53,10 @@ class EventController extends Controller
 
         Event::insertOrIgnore($rows);
 
-        if (collect($rows)->contains('type', 'agent.tamper')) {
-            $computer->update(['tamper_detected_at' => $now]);
+        $tamper = collect($rows)->firstWhere('type', 'agent.tamper');
+        if ($tamper !== null) {
+            $detail = json_decode((string) $tamper['data'], true);
+            $computer->flagTamper('The agent reported tampering'.(is_array($detail) && isset($detail['reason']) ? ': '.$detail['reason'] : '.'));
         }
 
         if ($computer->effectiveMode() === ProtectionMode::Installation) {

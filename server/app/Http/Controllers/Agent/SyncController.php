@@ -6,9 +6,11 @@ use App\Enums\RequestStatus;
 use App\Http\Controllers\Controller;
 use App\Models\ApprovalRequest;
 use App\Models\Computer;
+use App\Models\Event;
 use App\Services\PolicyBundler;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 class SyncController extends Controller
 {
@@ -40,6 +42,21 @@ class SyncController extends Controller
         ])->save();
 
         $bundle = $bundler->build($computer);
+        $reported = $data['policy_hash'] ?? null;
+
+        if ($reported !== null && $reported !== $bundle['hash'] && $computer->sent_policy_hash === $bundle['hash']) {
+            Event::create([
+                'uuid' => (string) Str::uuid(),
+                'computer_id' => $computer->id,
+                'type' => 'policy.mismatch',
+                'severity' => 'critical',
+                'occurred_at' => now(),
+                'data' => ['expected' => $bundle['hash'], 'reported' => $reported],
+            ]);
+            $computer->flagTamper('The agent is not running the policy the server sent. Its policy file may have been altered.');
+        }
+
+        $computer->forceFill(['sent_policy_hash' => $reported === $bundle['hash'] ? null : $bundle['hash']])->save();
         $fastPoll = $computer->fast_poll_until?->isFuture() ?? false;
 
         $decisions = ApprovalRequest::query()
@@ -56,7 +73,7 @@ class SyncController extends Controller
         return response()->json([
             'server_time' => now()->utc()->toIso8601ZuluString(),
             'poll_interval' => $fastPoll ? config('gatekin.fast_poll_interval') : config('gatekin.poll_interval'),
-            'policy' => $bundle['hash'] === ($data['policy_hash'] ?? null) ? null : $bundle,
+            'policy' => $bundle['hash'] === $reported ? null : $bundle,
             'policy_hash' => $bundle['hash'],
             'requests' => $decisions,
             'commands' => [],

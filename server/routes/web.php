@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AuditController;
+use App\Http\Controllers\BaselineController;
 use App\Http\Controllers\ComputerController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EnrollmentTokenController;
@@ -31,6 +32,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('groups', [GroupController::class, 'store'])->name('groups.store');
     Route::patch('groups/{group}', [GroupController::class, 'update'])->name('groups.update');
     Route::delete('groups/{group}', [GroupController::class, 'destroy'])->name('groups.destroy');
+    Route::get('groups/{group}/baseline', [BaselineController::class, 'show'])->name('groups.baseline');
+    Route::post('groups/{group}/baseline', [BaselineController::class, 'store'])->name('groups.baseline.store');
     Route::post('groups/{group}/tokens', [EnrollmentTokenController::class, 'store'])->name('groups.tokens.store');
     Route::delete('tokens/{token}', [EnrollmentTokenController::class, 'destroy'])->name('tokens.destroy');
 

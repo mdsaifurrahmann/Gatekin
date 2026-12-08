@@ -10,6 +10,7 @@ use App\Notifications\ApprovalRequestedNotification;
 use App\Notifications\Channels\WebPushChannel;
 use App\Notifications\TestPushNotification;
 use App\Support\PushSender;
+use App\Support\TeamWebhooks;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Notification;
 
@@ -41,7 +42,7 @@ it('notifies verified users who can approve, by their chosen channels', function
     $unverified = User::factory()->role(Role::Admin)->unverified()->create();
     subscribe($approver);
 
-    (new NotifyApprovers(ApprovalRequest::factory()->create()))->handle();
+    (new NotifyApprovers(ApprovalRequest::factory()->create()))->handle(app(TeamWebhooks::class));
 
     Notification::assertSentTo($owner, ApprovalRequestedNotification::class, fn ($n, array $channels) => $channels === ['mail']);
     Notification::assertSentTo($approver, ApprovalRequestedNotification::class, fn ($n, array $channels) => $channels === [WebPushChannel::class]);

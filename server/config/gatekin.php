@@ -15,5 +15,11 @@ return [
             ? env('APP_URL')
             : 'mailto:'.env('MAIL_FROM_ADDRESS', 'admin@example.com')),
     ],
+    'webhooks' => [
+        'slack_url' => env('GATEKIN_SLACK_WEBHOOK_URL'),
+        'telegram_bot_token' => env('GATEKIN_TELEGRAM_BOT_TOKEN'),
+        'telegram_chat_id' => env('GATEKIN_TELEGRAM_CHAT_ID'),
+        'url' => env('GATEKIN_WEBHOOK_URL'),
+    ],
     'event_retention_days' => (int) env('GATEKIN_EVENT_RETENTION_DAYS', 180),
 ];
