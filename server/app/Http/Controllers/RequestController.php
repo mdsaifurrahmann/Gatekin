@@ -22,7 +22,7 @@ class RequestController extends Controller
         return Inertia::render('requests/index', [
             'status' => $status->value,
             'counts' => ApprovalRequest::query()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status'),
-            'requests' => ApprovalRequest::with(['computer.group', 'decider'])
+            'requests' => ApprovalRequest::with(['computer.group', 'decider', 'reputation'])
                 ->where('status', $status)
                 ->orderBy($status === RequestStatus::Pending ? 'created_at' : 'decided_at', $status === RequestStatus::Pending ? 'asc' : 'desc')
                 ->limit(200)
@@ -84,6 +84,7 @@ class RequestController extends Controller
             'decision_scope' => $r->decision_scope?->value,
             'decision_duration' => $r->decision_duration?->value,
             'decision_note' => $r->decision_note,
+            'reputation' => $r->relationLoaded('reputation') ? $r->reputation?->present() : null,
         ];
     }
 }

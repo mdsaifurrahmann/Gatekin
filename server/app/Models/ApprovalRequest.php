@@ -32,6 +32,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonImmutable $created_at
  * @property-read Computer $computer
  * @property-read User|null $decider
+ * @property-read HashReputation|null $reputation
  */
 #[Fillable(['uuid', 'computer_id', 'username', 'file_name', 'path', 'sha256', 'publisher', 'reason', 'status', 'decided_by', 'decided_at', 'decision_scope', 'decision_duration', 'decision_note', 'policy_id'])]
 class ApprovalRequest extends Model
@@ -65,5 +66,11 @@ class ApprovalRequest extends Model
     public function policy(): BelongsTo
     {
         return $this->belongsTo(Policy::class);
+    }
+
+    /** @return BelongsTo<HashReputation, $this> */
+    public function reputation(): BelongsTo
+    {
+        return $this->belongsTo(HashReputation::class, 'sha256', 'sha256');
     }
 }

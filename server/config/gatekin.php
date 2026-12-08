@@ -34,4 +34,6 @@ return [
             'block_spike' => true,
         ],
     ],
+
+    'virustotal_key' => env('GATEKIN_VIRUSTOTAL_KEY'),
 ];

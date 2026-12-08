@@ -145,6 +145,10 @@ function Detail({
                     <dd className="font-mono text-xs break-all">
                         {request.sha256}
                     </dd>
+                    <dt className="text-muted-foreground">Reputation</dt>
+                    <dd>
+                        <ReputationLine request={request} />
+                    </dd>
                     {!pending && (
                         <>
                             <dt className="text-muted-foreground">Decision</dt>
@@ -247,6 +251,48 @@ function Detail({
                 </div>
             )}
         </div>
+    );
+}
+
+function ReputationLine({ request }: { request: ApprovalRequest }) {
+    const r = request.reputation;
+    const link = (
+        <a
+            href={`https://www.virustotal.com/gui/file/${request.sha256}`}
+            target="_blank"
+            rel="noreferrer"
+            className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+        >
+            {r ? 'Details' : 'Look up on VirusTotal'}
+        </a>
+    );
+
+    if (!r) {
+        return link;
+    }
+
+    const flagged = r.malicious + r.suspicious;
+    const text = !r.found
+        ? 'Not known to VirusTotal'
+        : flagged > 0
+          ? `${flagged} of ${r.engines} engines flag it${r.label ? ` (${r.label})` : ''}`
+          : `Clean on ${r.engines} engines`;
+
+    return (
+        <span className="flex flex-wrap items-center gap-x-2">
+            <span
+                className={
+                    flagged > 0
+                        ? 'font-medium text-deny'
+                        : r.found
+                          ? 'text-allow'
+                          : ''
+                }
+            >
+                {text}
+            </span>
+            {link}
+        </span>
     );
 }
 

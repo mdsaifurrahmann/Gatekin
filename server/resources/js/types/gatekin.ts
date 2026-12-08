@@ -41,6 +41,7 @@ export type ApprovalRequest = {
     decision_scope: Scope | null;
     decision_duration: Duration | null;
     decision_note: string | null;
+    reputation?: Reputation | null;
 };
 
 export type AgentEvent = {
@@ -65,4 +66,13 @@ export type Paginated<T> = {
     total: number;
     prev_page_url: string | null;
     next_page_url: string | null;
+};
+
+export type Reputation = {
+    found: boolean;
+    malicious: number;
+    suspicious: number;
+    engines: number;
+    label: string | null;
+    checked_at: string;
 };
