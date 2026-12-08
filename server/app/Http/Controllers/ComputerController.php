@@ -9,6 +9,7 @@ use App\Models\AuditLog;
 use App\Models\Computer;
 use App\Models\Event;
 use App\Models\Group;
+use App\Models\Policy;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -55,6 +56,17 @@ class ComputerController extends Controller
                 ->map(fn (Event $e) => AuditController::presentEvent($e, false)),
             'requests' => ApprovalRequest::with(['computer.group', 'decider'])->where('computer_id', $computer->id)->latest()->limit(20)->get()
                 ->map(fn (ApprovalRequest $r) => RequestController::present($r)),
+            'installed' => Policy::where('computer_id', $computer->id)
+                ->where('notes', Policy::INSTALLATION_NOTE)
+                ->latest()
+                ->limit(100)
+                ->get()
+                ->map(fn (Policy $p) => [
+                    'id' => $p->id,
+                    'name' => $p->name,
+                    'sha256' => $p->value,
+                    'created_at' => $p->created_at?->toIso8601String(),
+                ]),
             'groups' => Group::orderBy('name')->get(['id', 'name']),
         ]);
     }

@@ -81,7 +81,7 @@ class EventController extends Controller
             ], [
                 'name' => basename(str_replace('\\', '/', (string) $e['path'])),
                 'priority' => 100,
-                'notes' => 'Installed while the computer was in installation mode',
+                'notes' => Policy::INSTALLATION_NOTE,
             ]));
     }
 }

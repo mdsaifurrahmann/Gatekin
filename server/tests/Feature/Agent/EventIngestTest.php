@@ -5,6 +5,7 @@ use App\Enums\ProtectionMode;
 use App\Models\Computer;
 use App\Models\Event;
 use App\Models\Policy;
+use App\Models\User;
 use Illuminate\Support\Str;
 
 function blockedEvent(array $overrides = []): array
@@ -71,6 +72,13 @@ it('allows software learned while the computer is in installation mode', functio
         ->and($policy->computer_id)->toBe($computer->id)
         ->and($policy->effect)->toBe(PolicyEffect::Allow)
         ->and($policy->name)->toBe('Zoom.exe');
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('computers.show', $computer))
+        ->assertInertia(fn ($page) => $page
+            ->has('installed', 1)
+            ->where('installed.0.name', 'Zoom.exe')
+            ->where('installed.0.sha256', $sha));
 });
 
 it('does not auto-allow learned software outside installation mode', function () {

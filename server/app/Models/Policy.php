@@ -32,6 +32,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable(['name', 'scope', 'group_id', 'computer_id', 'matcher', 'value', 'signer', 'effect', 'priority', 'expires_at', 'notes', 'created_by'])]
 class Policy extends Model
 {
+    public const INSTALLATION_NOTE = 'Installed while the computer was in installation mode';
+
     /** @use HasFactory<PolicyFactory> */
     use HasFactory;
 

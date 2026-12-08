@@ -27,6 +27,7 @@ import {
     show,
     update,
 } from '@/routes/computers';
+import { destroy as destroyPolicy } from '@/routes/policies';
 import { index as requestsIndex } from '@/routes/requests';
 import type {
     AgentEvent,
@@ -51,7 +52,15 @@ type Props = {
     computer: Detail;
     events: AgentEvent[];
     requests: ApprovalRequest[];
+    installed: Installed[];
     groups: Option[];
+};
+
+type Installed = {
+    id: number;
+    name: string;
+    sha256: string;
+    created_at: string | null;
 };
 
 const modeHelp: Record<Mode, string> = {
@@ -155,6 +164,7 @@ export default function ComputerShow({
     computer,
     events,
     requests,
+    installed,
     groups,
 }: Props) {
     const { auth } = usePage<{ auth: Auth }>().props;
@@ -291,6 +301,49 @@ export default function ComputerShow({
                             <EventTable events={events} showComputer={false} />
                         )}
                     </Section>
+
+                    {installed.length > 0 && (
+                        <Section
+                            title="Installed in installation mode"
+                            description={`${installed.length} ${installed.length === 1 ? 'file was' : 'files were'} allowed on this computer only. Remove anything that should not stay.`}
+                        >
+                            <ul className="divide-y">
+                                {installed.map((p) => (
+                                    <li
+                                        key={p.id}
+                                        className="flex items-center gap-3 px-4 py-2.5"
+                                    >
+                                        <div className="min-w-0 flex-1">
+                                            <p className="truncate text-sm font-medium">
+                                                {p.name}
+                                            </p>
+                                            <p className="truncate text-xs text-muted-foreground">
+                                                <span className="font-mono">
+                                                    {shortHash(p.sha256)}
+                                                </span>
+                                                {p.created_at &&
+                                                    ` · ${timeAgo(p.created_at)}`}
+                                            </p>
+                                        </div>
+                                        {auth.can.manage && (
+                                            <Button
+                                                size="sm"
+                                                variant="ghost"
+                                                onClick={() =>
+                                                    router.delete(
+                                                        destroyPolicy(p.id).url,
+                                                        { preserveScroll: true },
+                                                    )
+                                                }
+                                            >
+                                                Remove
+                                            </Button>
+                                        )}
+                                    </li>
+                                ))}
+                            </ul>
+                        </Section>
+                    )}
 
                     <Section title="Requests">
                         {requests.length === 0 ? (
