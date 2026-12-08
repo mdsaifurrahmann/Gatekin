@@ -129,6 +129,18 @@ if [ "$(uname)" = "Darwin" ]; then
     pass "hardening: $(sql 'SELECT hardening FROM computers WHERE inventory_at IS NOT NULL')"
 fi
 
+if [ "$(uname)" = "Darwin" ] && [ "${E2E_GUI:-1}" = "1" ]; then
+    step "Unapproved .pkg is stopped in Installer"
+    mkdir -p "$WORK/pkgroot/tmp" && echo e2e >"$WORK/pkgroot/tmp/gatekin-e2e.txt"
+    pkgbuild --quiet --root "$WORK/pkgroot" --identifier dev.gatekin.e2e --version 1 --install-location / "$APPS/Unapproved-Tool.pkg"
+    open -g -a Installer "$APPS/Unapproved-Tool.pkg"
+    pkg_blocked() { [ "$(sql "select count(*) from events where action = 'blocked' and path like '%Unapproved-Tool.pkg'")" -ge 1 ]; }
+    eventually 60 pkg_blocked || { pkill -x Installer || true; fail "package was not blocked"; }
+    installer_gone() { ! pgrep -x Installer >/dev/null; }
+    eventually 10 installer_gone || { pkill -x Installer || true; fail "Installer kept running"; }
+    pass "Installer was closed and the package block is in the audit log"
+fi
+
 step "Status"
 "$AGENT" status --data-dir "$DATA" | sed 's/^/  /'
 printf '\n\033[32mE2E passed\033[0m\n'

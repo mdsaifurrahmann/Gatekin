@@ -29,12 +29,14 @@ pub struct Monitor {
     policy_hash: Option<String>,
     reported: HashMap<(String, &'static str), Instant>,
     prompting: Arc<std::sync::Mutex<HashMap<String, Instant>>>,
+    installers: HashMap<u32, (u64, Instant)>,
 }
 
 const BLOCK_REPORT_EVERY: Duration = Duration::from_secs(60);
 const DETECT_REPORT_EVERY: Duration = Duration::from_secs(3600);
 const PROMPT_EVERY: Duration = Duration::from_secs(300);
 const IDENTITY_CACHE_LIMIT: usize = 20_000;
+const INSTALLER_WATCH: Duration = Duration::from_secs(30);
 
 fn file_key(path: &Path) -> Option<FileKey> {
     let meta = std::fs::metadata(path).ok()?;
@@ -67,6 +69,7 @@ impl Monitor {
             policy_hash: None,
             reported: HashMap::new(),
             prompting: Arc::default(),
+            installers: HashMap::new(),
         }
     }
 
@@ -87,10 +90,54 @@ impl Monitor {
         for process in &processes {
             current.insert(process.pid, process.start);
             if self.seen.get(&process.pid) != Some(&process.start) {
+                if gatekin_platform::is_installer(&process.path) && self.owns(process) {
+                    self.installers
+                        .insert(process.pid, (process.start, Instant::now()));
+                }
                 self.inspect(process);
             }
         }
         self.seen = current;
+        self.watch_installers(&processes);
+    }
+
+    fn owns(&self, process: &ProcessInfo) -> bool {
+        !(self.options.user_mode && process.uid.is_some() && process.uid != self.uid)
+    }
+
+    fn watch_installers(&mut self, processes: &[ProcessInfo]) {
+        if self.installers.is_empty() {
+            return;
+        }
+        self.installers.retain(|pid, (start, since)| {
+            since.elapsed() < INSTALLER_WATCH
+                && processes.iter().any(|p| p.pid == *pid && p.start == *start)
+        });
+        let watching: Vec<ProcessInfo> = processes
+            .iter()
+            .filter(|p| self.installers.contains_key(&p.pid))
+            .cloned()
+            .collect();
+        for installer in watching {
+            let Some(package) = gatekin_platform::installer_package(&installer) else {
+                continue;
+            };
+            self.installers.remove(&installer.pid);
+            if self
+                .options
+                .only_under
+                .as_ref()
+                .is_some_and(|root| !package.starts_with(root))
+                || self.shared.released()
+            {
+                continue;
+            }
+            tracing::info!(package = %package.display(), "installer opened a package");
+            self.enforce(&ProcessInfo {
+                path: package,
+                ..installer
+            });
+        }
     }
 
     fn in_scope(&self, process: &ProcessInfo) -> bool {
@@ -102,7 +149,7 @@ impl Monitor {
         {
             return false;
         }
-        if self.options.user_mode && process.uid.is_some() && process.uid != self.uid {
+        if !self.owns(process) {
             return false;
         }
         match &self.options.only_under {
@@ -115,6 +162,10 @@ impl Monitor {
         if !self.in_scope(process) || self.shared.released() {
             return;
         }
+        self.enforce(process);
+    }
+
+    fn enforce(&mut self, process: &ProcessInfo) {
         let (mode, uses_signers, hash) = {
             let active = self.shared.active();
             (

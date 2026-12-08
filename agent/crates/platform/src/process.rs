@@ -232,7 +232,6 @@ pub fn kill(pid: u32) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::process::Command;
 
     #[test]
     fn lists_the_current_process_with_its_executable() {
@@ -251,7 +250,7 @@ mod tests {
     #[test]
     #[cfg(unix)]
     fn suspends_resumes_and_kills_a_child() -> std::io::Result<()> {
-        let mut child = Command::new("sleep").arg("30").spawn()?;
+        let mut child = std::process::Command::new("sleep").arg("30").spawn()?;
         let pid = child.id();
 
         assert!(suspend(pid));

@@ -12,6 +12,20 @@ pub struct Signature {
 pub fn read_signature(path: &Path, verify: bool) -> Signature {
     use std::process::Command;
 
+    if path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("pkg") || e.eq_ignore_ascii_case("mpkg"))
+    {
+        return Command::new("/usr/sbin/pkgutil")
+            .arg("--check-signature")
+            .arg(path)
+            .output()
+            .ok()
+            .filter(|o| o.status.success())
+            .map(|o| parse_pkgutil(&String::from_utf8_lossy(&o.stdout)))
+            .unwrap_or_default();
+    }
+
     let Ok(output) = Command::new("/usr/bin/codesign")
         .args(["-dv", "--verbose=2"])
         .arg(path)
@@ -99,6 +113,36 @@ fn parse_codesign(text: &str) -> Signature {
     }
 }
 
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn parse_pkgutil(text: &str) -> Signature {
+    let status = text
+        .lines()
+        .find_map(|l| l.trim().strip_prefix("Status: "))
+        .unwrap_or_default();
+    if !status.starts_with("signed") {
+        return Signature::default();
+    }
+    let leaf = text
+        .lines()
+        .find_map(|l| l.trim().strip_prefix("1. "))
+        .unwrap_or_default();
+    let (name, team_id) = match leaf.rsplit_once(" (") {
+        Some((name, rest)) if rest.ends_with(')') => {
+            (name, Some(rest.trim_end_matches(')').to_string()))
+        }
+        _ => (leaf, None),
+    };
+    let name = name
+        .trim_start_matches("Developer ID Installer: ")
+        .trim_start_matches("3rd Party Mac Developer Installer: ");
+    Signature {
+        verified: true,
+        team_id,
+        authority: (!name.is_empty()).then(|| name.to_string()),
+        platform: status.contains("Apple Software"),
+    }
+}
+
 #[cfg_attr(not(windows), allow(dead_code))]
 fn parse_authenticode(text: &str) -> Signature {
     let Some((status, subject)) = text.trim().split_once('|') else {
@@ -129,6 +173,28 @@ fn parse_authenticode(text: &str) -> Signature {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn parses_package_signatures() {
+        let zoom = parse_pkgutil(
+            "Package \"Zoom.pkg\":\n   Status: signed by a developer certificate issued by Apple for distribution\n   Certificate Chain:\n    1. Developer ID Installer: Zoom Video Communications, Inc. (BJ4HAAB9B3)\n       Expires: 2027\n    2. Developer ID Certification Authority\n",
+        );
+        assert!(zoom.verified);
+        assert_eq!(zoom.team_id.as_deref(), Some("BJ4HAAB9B3"));
+        assert_eq!(
+            zoom.authority.as_deref(),
+            Some("Zoom Video Communications, Inc.")
+        );
+        assert!(!zoom.platform);
+
+        assert!(
+            parse_pkgutil(
+                "Package \"x.pkg\":\n   Status: signed Apple Software\n    1. Software Update\n"
+            )
+            .platform
+        );
+        assert_eq!(parse_pkgutil("Status: no signature"), Signature::default());
+    }
 
     #[test]
     fn parses_developer_id_output() {
