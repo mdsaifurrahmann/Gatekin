@@ -1,5 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
 import {
+    AppWindow,
     BookOpen,
     FolderGit2,
     Gauge,
@@ -24,6 +25,7 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
+import { index as applicationsIndex } from '@/routes/applications';
 import { index as auditIndex } from '@/routes/audit';
 import { index as computersIndex } from '@/routes/computers';
 import { index as groupsIndex } from '@/routes/groups';
@@ -62,6 +64,11 @@ export function AppSidebar() {
 
     const configure: NavItem[] = [
         { title: 'Groups', href: groupsIndex(), icon: UsersRound },
+        {
+            title: 'Applications',
+            href: applicationsIndex(),
+            icon: AppWindow,
+        },
         { title: 'Policies', href: policiesIndex(), icon: ListChecks },
         { title: 'Audit log', href: auditIndex(), icon: ScrollText },
     ];

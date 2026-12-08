@@ -1,0 +1,140 @@
+[
+    {
+        "slug": "google-chrome",
+        "name": "Google Chrome",
+        "category": "Browsers",
+        "publishers": ["EQHXZ8M8AV", "Google LLC"]
+    },
+    {
+        "slug": "firefox",
+        "name": "Firefox",
+        "category": "Browsers",
+        "publishers": ["43AQ936H96", "Mozilla Corporation"]
+    },
+    {
+        "slug": "brave",
+        "name": "Brave",
+        "category": "Browsers",
+        "publishers": ["KL8N8XSYF4", "Brave Software, Inc."]
+    },
+    {
+        "slug": "microsoft-edge",
+        "name": "Microsoft Edge",
+        "category": "Browsers",
+        "publishers": ["UBF8T346G9", "Microsoft Corporation"]
+    },
+    {
+        "slug": "slack",
+        "name": "Slack",
+        "category": "Communication",
+        "publishers": ["BQR82RBBHL", "Slack Technologies, Inc."]
+    },
+    {
+        "slug": "zoom",
+        "name": "Zoom",
+        "category": "Communication",
+        "publishers": ["BJ4HAAB9B3", "Zoom Video Communications, Inc."]
+    },
+    {
+        "slug": "microsoft-teams",
+        "name": "Microsoft Teams",
+        "category": "Communication",
+        "publishers": ["UBF8T346G9", "Microsoft Corporation"]
+    },
+    {
+        "slug": "discord",
+        "name": "Discord",
+        "category": "Communication",
+        "publishers": ["53Q6R32WPB", "Discord Inc."]
+    },
+    {
+        "slug": "whatsapp",
+        "name": "WhatsApp",
+        "category": "Communication",
+        "publishers": ["57T9237FN3", "WhatsApp LLC"]
+    },
+    {
+        "slug": "telegram",
+        "name": "Telegram",
+        "category": "Communication",
+        "publishers": ["6N38VWS5BX", "Telegram FZ-LLC"]
+    },
+    {
+        "slug": "microsoft-office",
+        "name": "Microsoft 365 (Word, Excel, PowerPoint, Outlook)",
+        "category": "Productivity",
+        "publishers": ["UBF8T346G9", "Microsoft Corporation"]
+    },
+    {
+        "slug": "notion",
+        "name": "Notion",
+        "category": "Productivity",
+        "publishers": ["LBQJ96FQ8D", "Notion Labs, Inc."]
+    },
+    {
+        "slug": "dropbox",
+        "name": "Dropbox",
+        "category": "Productivity",
+        "publishers": ["G7HH3F8CAK", "Dropbox, Inc"]
+    },
+    {
+        "slug": "1password",
+        "name": "1Password",
+        "category": "Productivity",
+        "publishers": ["2BUA8C4S2C", "AgileBits Inc."]
+    },
+    {
+        "slug": "spotify",
+        "name": "Spotify",
+        "category": "Productivity",
+        "publishers": ["2FNC3A47ZF", "Spotify AB"]
+    },
+    {
+        "slug": "figma",
+        "name": "Figma",
+        "category": "Design",
+        "publishers": ["T8RA8NE3B7", "Figma, Inc."]
+    },
+    {
+        "slug": "adobe-creative-cloud",
+        "name": "Adobe Creative Cloud",
+        "category": "Design",
+        "publishers": ["JQ525L2MZD", "Adobe Inc."]
+    },
+    {
+        "slug": "visual-studio-code",
+        "name": "Visual Studio Code",
+        "category": "Development",
+        "publishers": ["UBF8T346G9", "Microsoft Corporation"]
+    },
+    {
+        "slug": "jetbrains",
+        "name": "JetBrains IDEs",
+        "category": "Development",
+        "publishers": ["2ZEFAR8TH3", "JetBrains s.r.o."]
+    },
+    {
+        "slug": "docker-desktop",
+        "name": "Docker Desktop",
+        "category": "Development",
+        "publishers": ["9BNSXJN65R", "Docker Inc"]
+    },
+    {
+        "slug": "postman",
+        "name": "Postman",
+        "category": "Development",
+        "publishers": ["H7H8Q7M5CK", "Postman, Inc."]
+    },
+    {
+        "slug": "anydesk",
+        "name": "AnyDesk",
+        "category": "Remote access",
+        "publishers": ["JDM2HD2NUA", "philandro Software GmbH"]
+    },
+    {
+        "slug": "teamviewer",
+        "name": "TeamViewer",
+        "category": "Remote access",
+        "publishers": ["H7UGFBUGV6", "TeamViewer Germany GmbH"]
+    }
+]

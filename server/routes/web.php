@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AlertController;
+use App\Http\Controllers\ApplicationController;
 use App\Http\Controllers\AuditController;
 use App\Http\Controllers\BaselineController;
 use App\Http\Controllers\ComputerController;
@@ -34,6 +35,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::patch('computers/{computer}', [ComputerController::class, 'update'])->name('computers.update');
     Route::delete('computers/{computer}', [ComputerController::class, 'destroy'])->name('computers.destroy');
 
+    Route::get('applications', [ApplicationController::class, 'index'])->name('applications.index');
+    Route::put('applications/{slug}', [ApplicationController::class, 'update'])->name('applications.update');
     Route::get('software', [SoftwareController::class, 'index'])->name('software.index');
 
     Route::get('groups', [GroupController::class, 'index'])->name('groups.index');

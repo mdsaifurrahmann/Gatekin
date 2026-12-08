@@ -42,6 +42,7 @@ export type ApprovalRequest = {
     decision_duration: Duration | null;
     decision_note: string | null;
     reputation?: Reputation | null;
+    catalog?: string[];
 };
 
 export type AgentEvent = {

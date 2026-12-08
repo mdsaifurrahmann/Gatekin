@@ -11,26 +11,31 @@ use App\Models\ApprovalRequest;
 use App\Models\AuditLog;
 use App\Models\Policy;
 use App\Models\User;
+use App\Support\Catalog;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 final class DecideApprovalRequest
 {
-    public function approve(ApprovalRequest $request, User $user, PolicyScope $scope, DecisionDuration $duration, ?string $note = null): Policy
+    public function approve(ApprovalRequest $request, User $user, PolicyScope $scope, DecisionDuration $duration, ?string $note = null, bool $byPublisher = false): Policy
     {
         $this->ensurePending($request);
 
-        return DB::transaction(function () use ($request, $user, $scope, $duration, $note) {
+        if ($byPublisher && blank($request->publisher)) {
+            throw new InvalidArgumentException('This file has no publisher to allow.');
+        }
+
+        return DB::transaction(function () use ($request, $user, $scope, $duration, $note, $byPublisher) {
             $computer = $request->computer;
 
             $policy = Policy::create([
-                'name' => $request->file_name,
+                'name' => $byPublisher ? (Catalog::match($request->publisher)[0] ?? Catalog::ruleValue((string) $request->publisher)) : $request->file_name,
                 'scope' => $scope,
                 'group_id' => $scope === PolicyScope::Group ? $computer->group_id : null,
                 'computer_id' => $scope === PolicyScope::Computer ? $computer->id : null,
-                'matcher' => PolicyMatcher::Sha256,
-                'value' => $request->sha256,
+                'matcher' => $byPublisher ? PolicyMatcher::Publisher : PolicyMatcher::Sha256,
+                'value' => $byPublisher ? Catalog::ruleValue((string) $request->publisher) : $request->sha256,
                 'effect' => PolicyEffect::Allow,
                 'priority' => 100,
                 'expires_at' => $duration->expiresAt(now()),
@@ -38,12 +43,13 @@ final class DecideApprovalRequest
                 'created_by' => $user->id,
             ]);
 
-            $this->siblings($request, $scope)->each(fn (ApprovalRequest $r) => $this->close($r, RequestStatus::Approved, $user, $scope, $duration, $note, $policy));
+            $this->siblings($request, $scope, $byPublisher)->each(fn (ApprovalRequest $r) => $this->close($r, RequestStatus::Approved, $user, $scope, $duration, $note, $policy));
 
             AuditLog::record('request.approved', $request, [
                 'scope' => $scope->value,
                 'duration' => $duration->value,
                 'policy_id' => $policy->id,
+                'match' => $byPublisher ? 'publisher' : 'file',
             ]);
 
             return $policy;
@@ -60,11 +66,11 @@ final class DecideApprovalRequest
     }
 
     /** @return Collection<int, ApprovalRequest> */
-    private function siblings(ApprovalRequest $request, PolicyScope $scope): Collection
+    private function siblings(ApprovalRequest $request, PolicyScope $scope, bool $byPublisher): Collection
     {
         return ApprovalRequest::query()
             ->with('computer')
-            ->where('sha256', $request->sha256)
+            ->when($byPublisher, fn ($q) => $q->where('publisher', $request->publisher), fn ($q) => $q->where('sha256', $request->sha256))
             ->where('status', RequestStatus::Pending)
             ->when($scope === PolicyScope::Computer, fn ($q) => $q->where('computer_id', $request->computer_id))
             ->when($scope === PolicyScope::Group, fn ($q) => $q->whereHas('computer', fn ($c) => $c->where('group_id', $request->computer->group_id)))

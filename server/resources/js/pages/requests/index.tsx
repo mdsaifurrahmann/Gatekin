@@ -49,6 +49,9 @@ function Detail({
     const [scope, setScope] = useState<Scope>('computer');
     const [duration, setDuration] = useState<Duration>('always');
     const [note, setNote] = useState('');
+    const [match, setMatch] = useState<'file' | 'publisher'>(
+        request.publisher && request.catalog?.length ? 'publisher' : 'file',
+    );
     const [processing, setProcessing] = useState(false);
     const pending = request.status === 'pending';
 
@@ -63,7 +66,9 @@ function Detail({
                     ? approve(request.id)
                     : reject(request.id);
             const data =
-                decision === 'approve' ? { scope, duration, note } : { note };
+                decision === 'approve'
+                    ? { scope, duration, note, match }
+                    : { note };
 
             router.post(route.url, data, {
                 preserveScroll: true,
@@ -71,7 +76,16 @@ function Detail({
                 onFinish: () => setProcessing(false),
             });
         },
-        [request.id, scope, duration, note, pending, canApprove, processing],
+        [
+            request.id,
+            scope,
+            duration,
+            note,
+            match,
+            pending,
+            canApprove,
+            processing,
+        ],
     );
 
     useEffect(() => {
@@ -136,6 +150,13 @@ function Detail({
                         {request.publisher ?? (
                             <span className="text-deny">Unsigned</span>
                         )}
+                        {request.catalog && request.catalog.length > 0 && (
+                            <span className="mt-0.5 block text-xs text-muted-foreground">
+                                Known publisher of{' '}
+                                {request.catalog.slice(0, 3).join(', ')}
+                                {request.catalog.length > 3 && ' and more'}
+                            </span>
+                        )}
                     </dd>
                     <dt className="text-muted-foreground">Path</dt>
                     <dd className="font-mono text-xs break-all">
@@ -183,6 +204,25 @@ function Detail({
 
             {pending && canApprove && (
                 <div className="space-y-4 border-t bg-muted/30 px-6 py-5">
+                    {request.publisher && (
+                        <div className="space-y-1.5">
+                            <Label className="text-xs text-muted-foreground">
+                                Allow
+                            </Label>
+                            <Segmented
+                                name="Allow"
+                                value={match}
+                                onChange={setMatch}
+                                options={[
+                                    { value: 'file', label: 'This exact file' },
+                                    {
+                                        value: 'publisher',
+                                        label: 'All apps from this publisher',
+                                    },
+                                ]}
+                            />
+                        </div>
+                    )}
                     <div className="grid gap-4 sm:grid-cols-2">
                         <div className="space-y-1.5">
                             <Label className="text-xs text-muted-foreground">

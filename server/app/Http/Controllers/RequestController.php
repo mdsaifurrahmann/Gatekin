@@ -7,6 +7,7 @@ use App\Enums\DecisionDuration;
 use App\Enums\PolicyScope;
 use App\Enums\RequestStatus;
 use App\Models\ApprovalRequest;
+use App\Support\Catalog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -39,11 +40,14 @@ class RequestController extends Controller
             'scope' => ['required', Rule::enum(PolicyScope::class)],
             'duration' => ['required', Rule::enum(DecisionDuration::class)],
             'note' => ['nullable', 'string', 'max:255'],
+            'match' => ['nullable', 'in:file,publisher'],
         ]);
 
         abort_if($approvalRequest->status !== RequestStatus::Pending, 409, 'Already decided.');
+        $byPublisher = ($data['match'] ?? 'file') === 'publisher';
+        abort_if($byPublisher && blank($approvalRequest->publisher), 422, 'This file is not signed.');
 
-        $decide->approve($approvalRequest, $request->user(), PolicyScope::from($data['scope']), DecisionDuration::from($data['duration']), $data['note'] ?? null);
+        $decide->approve($approvalRequest, $request->user(), PolicyScope::from($data['scope']), DecisionDuration::from($data['duration']), $data['note'] ?? null, $byPublisher);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => "Approved {$approvalRequest->file_name}"]);
 
@@ -84,6 +88,7 @@ class RequestController extends Controller
             'decision_scope' => $r->decision_scope?->value,
             'decision_duration' => $r->decision_duration?->value,
             'decision_note' => $r->decision_note,
+            'catalog' => Catalog::match($r->publisher),
             'reputation' => $r->relationLoaded('reputation') ? $r->reputation?->present() : null,
         ];
     }
