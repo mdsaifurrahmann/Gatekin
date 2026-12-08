@@ -12,6 +12,7 @@ use App\Models\Computer;
 use App\Models\Event;
 use App\Models\Group;
 use App\Models\Policy;
+use App\Models\Software;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -68,6 +69,13 @@ class ComputerController extends Controller
                     'name' => $p->name,
                     'sha256' => $p->value,
                     'created_at' => $p->created_at?->toIso8601String(),
+                ]),
+            'software' => $computer->software()->orderBy('name')->get(['name', 'version', 'publisher', 'first_seen_at'])
+                ->map(fn (Software $s) => [
+                    'name' => $s->name,
+                    'version' => $s->version,
+                    'publisher' => $s->publisher,
+                    'first_seen_at' => $s->first_seen_at->toIso8601String(),
                 ]),
             'groups' => Group::orderBy('name')->get(['id', 'name']),
         ]);

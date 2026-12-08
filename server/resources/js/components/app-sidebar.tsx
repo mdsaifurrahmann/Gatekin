@@ -5,6 +5,7 @@ import {
     Gauge,
     Inbox,
     Laptop,
+    LayoutGrid,
     ListChecks,
     ScrollText,
     UsersRound,
@@ -28,6 +29,7 @@ import { index as computersIndex } from '@/routes/computers';
 import { index as groupsIndex } from '@/routes/groups';
 import { index as policiesIndex } from '@/routes/policies';
 import { index as requestsIndex } from '@/routes/requests';
+import { index as softwareIndex } from '@/routes/software';
 import type { NavItem } from '@/types';
 
 const footerNavItems: NavItem[] = [
@@ -55,6 +57,7 @@ export function AppSidebar() {
             badge: pendingRequests,
         },
         { title: 'Computers', href: computersIndex(), icon: Laptop },
+        { title: 'Software', href: softwareIndex(), icon: LayoutGrid },
     ];
 
     const configure: NavItem[] = [

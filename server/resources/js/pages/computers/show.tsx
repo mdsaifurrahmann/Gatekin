@@ -53,7 +53,15 @@ type Props = {
     events: AgentEvent[];
     requests: ApprovalRequest[];
     installed: Installed[];
+    software: InstalledSoftware[];
     groups: Option[];
+};
+
+type InstalledSoftware = {
+    name: string;
+    version: string | null;
+    publisher: string | null;
+    first_seen_at: string;
 };
 
 type Installed = {
@@ -160,11 +168,69 @@ function ModeControl({
     );
 }
 
+function SoftwareList({ software }: { software: InstalledSoftware[] }) {
+    const [all, setAll] = useState(false);
+    const shown = all ? software : software.slice(0, 8);
+
+    return (
+        <Section
+            title="Installed software"
+            description={
+                software.length
+                    ? `${software.length} ${software.length === 1 ? 'application' : 'applications'}`
+                    : undefined
+            }
+        >
+            {software.length === 0 ? (
+                <EmptyState
+                    title="No inventory yet"
+                    description="The agent sends its list of installed apps after it syncs."
+                />
+            ) : (
+                <>
+                    <ul className="divide-y">
+                        {shown.map((s) => (
+                            <li
+                                key={`${s.name}-${s.version}`}
+                                className="flex items-center gap-3 px-4 py-2.5"
+                            >
+                                <div className="min-w-0 flex-1">
+                                    <p className="truncate text-sm font-medium">
+                                        {s.name}
+                                    </p>
+                                    {s.publisher && (
+                                        <p className="truncate text-xs text-muted-foreground">
+                                            {s.publisher}
+                                        </p>
+                                    )}
+                                </div>
+                                <span className="font-mono text-xs text-muted-foreground">
+                                    {s.version ?? '-'}
+                                </span>
+                            </li>
+                        ))}
+                    </ul>
+                    {software.length > 8 && (
+                        <button
+                            type="button"
+                            onClick={() => setAll(!all)}
+                            className="w-full border-t px-4 py-2.5 text-left text-xs font-medium text-muted-foreground hover:text-foreground"
+                        >
+                            {all ? 'Show fewer' : `Show all ${software.length}`}
+                        </button>
+                    )}
+                </>
+            )}
+        </Section>
+    );
+}
+
 export default function ComputerShow({
     computer,
     events,
     requests,
     installed,
+    software,
     groups,
 }: Props) {
     const { auth } = usePage<{ auth: Auth }>().props;
@@ -332,7 +398,9 @@ export default function ComputerShow({
                                                 onClick={() =>
                                                     router.delete(
                                                         destroyPolicy(p.id).url,
-                                                        { preserveScroll: true },
+                                                        {
+                                                            preserveScroll: true,
+                                                        },
                                                     )
                                                 }
                                             >
@@ -344,6 +412,8 @@ export default function ComputerShow({
                             </ul>
                         </Section>
                     )}
+
+                    <SoftwareList software={software} />
 
                     <Section title="Requests">
                         {requests.length === 0 ? (

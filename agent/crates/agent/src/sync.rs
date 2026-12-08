@@ -1,20 +1,23 @@
 use anyhow::Result;
-use gatekin_client::{ApiError, Client, NewRequest, SyncReport};
+use gatekin_client::{ApiError, Client, NewRequest, SoftwareItem, SyncReport};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crate::monitor::app_name;
 use crate::state::Shared;
 
 const EVENT_BATCH: usize = 500;
 const MAX_BACKOFF: Duration = Duration::from_secs(300);
+const INVENTORY_SCAN: Duration = Duration::from_secs(15 * 60);
+const INVENTORY_RESEND: chrono::TimeDelta = chrono::TimeDelta::hours(24);
 
 pub struct Syncer {
     shared: Arc<Shared>,
     client: Client,
     failures: u32,
+    inventory_scanned: Option<Instant>,
 }
 
 impl Syncer {
@@ -24,6 +27,7 @@ impl Syncer {
             shared,
             client,
             failures: 0,
+            inventory_scanned: None,
         })
     }
 
@@ -94,7 +98,48 @@ impl Syncer {
         self.shared
             .outbox()
             .set_state("last_sync", &chrono::Utc::now().to_rfc3339())?;
+        if let Err(e) = self.send_inventory() {
+            tracing::warn!("inventory upload failed: {e:#}");
+        }
         Ok(Duration::from_secs(response.poll_interval.clamp(2, 3600)))
+    }
+
+    fn send_inventory(&mut self) -> Result<()> {
+        if self
+            .inventory_scanned
+            .is_some_and(|at| at.elapsed() < INVENTORY_SCAN)
+        {
+            return Ok(());
+        }
+        self.inventory_scanned = Some(Instant::now());
+
+        let software: Vec<SoftwareItem> = gatekin_platform::installed_software()
+            .into_iter()
+            .map(|a| SoftwareItem {
+                name: a.name,
+                version: a.version,
+                publisher: a.publisher,
+                bundle_id: a.bundle_id,
+                path: a.path,
+            })
+            .collect();
+        let fingerprint = SoftwareItem::fingerprint(&software);
+        let outbox = self.shared.outbox();
+        let unchanged =
+            outbox.get_state("inventory_hash")?.as_deref() == Some(fingerprint.as_str());
+        let recent = outbox
+            .get_state("inventory_sent_at")?
+            .and_then(|t| chrono::DateTime::parse_from_rfc3339(&t).ok())
+            .is_some_and(|t| chrono::Utc::now() - t.to_utc() < INVENTORY_RESEND);
+        if unchanged && recent {
+            return Ok(());
+        }
+
+        self.client.send_inventory(&software)?;
+        outbox.set_state("inventory_hash", &fingerprint)?;
+        outbox.set_state("inventory_sent_at", &chrono::Utc::now().to_rfc3339())?;
+        tracing::info!(apps = software.len(), "inventory sent");
+        Ok(())
     }
 
     fn send_requests(&self) -> Result<(), ApiError> {

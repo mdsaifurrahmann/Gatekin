@@ -87,6 +87,27 @@ pub struct NewRequest<'a> {
     pub reason: Option<&'a str>,
 }
 
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct SoftwareItem {
+    pub name: String,
+    pub version: Option<String>,
+    pub publisher: Option<String>,
+    pub bundle_id: Option<String>,
+    pub path: Option<String>,
+}
+
+impl SoftwareItem {
+    pub fn fingerprint(items: &[SoftwareItem]) -> String {
+        use sha2::{Digest, Sha256};
+        let mut hasher = Sha256::new();
+        for item in items {
+            hasher.update(serde_json::to_vec(item).unwrap_or_default());
+            hasher.update([0]);
+        }
+        hex::encode(hasher.finalize())
+    }
+}
+
 #[derive(Debug, Deserialize)]
 struct Accepted {
     accepted: Vec<String>,
@@ -141,6 +162,17 @@ impl Client {
         }
         let accepted: Accepted = self.post_json("api/agent/v1/events", &Batch { events })?;
         Ok(accepted.accepted)
+    }
+
+    pub fn send_inventory(&self, software: &[SoftwareItem]) -> Result<(), ApiError> {
+        #[derive(Serialize)]
+        struct Inventory<'a> {
+            software: &'a [SoftwareItem],
+        }
+        #[derive(Deserialize)]
+        struct Ack {}
+        let _: Ack = self.post_json("api/agent/v1/inventory", &Inventory { software })?;
+        Ok(())
     }
 
     pub fn create_request(&self, request: &NewRequest) -> Result<RequestDecision, ApiError> {

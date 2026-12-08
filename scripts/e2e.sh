@@ -120,6 +120,13 @@ resolved() { [[ "$(agent_status)" == *"0 open requests"* ]]; }
 eventually 20 resolved || fail "agent did not record the decision"
 pass "agent recorded the decision"
 
+if [ "$(uname)" = "Darwin" ]; then
+    step "Inventory"
+    inventory() { [ "$(sql "SELECT COUNT(*) FROM software WHERE name = 'Safari'")" -ge 1 ]; }
+    eventually 20 inventory || fail "installed apps did not reach the server"
+    pass "$(sql 'SELECT COUNT(*) FROM software') installed apps reported"
+fi
+
 step "Status"
 "$AGENT" status --data-dir "$DATA" | sed 's/^/  /'
 printf '\n\033[32mE2E passed\033[0m\n'

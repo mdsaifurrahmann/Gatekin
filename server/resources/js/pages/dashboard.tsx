@@ -45,7 +45,8 @@ type Alert = {
 
 function Alerts({ alerts }: { alerts: Alert[] }) {
     const { auth } = usePage<{ auth: Auth }>().props;
-    const post = (url: string) => router.post(url, {}, { preserveScroll: true });
+    const post = (url: string) =>
+        router.post(url, {}, { preserveScroll: true });
 
     return (
         <Section

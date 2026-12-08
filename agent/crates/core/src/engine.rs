@@ -265,7 +265,12 @@ mod tests {
     fn preset_globs_match_file_names_in_any_case_and_folder() {
         let p = policy(
             Mode::Secure,
-            vec![rule(1, Matcher::Path, "**/{*keygen*,*keygen*/**}", Effect::Deny)],
+            vec![rule(
+                1,
+                Matcher::Path,
+                "**/{*keygen*,*keygen*/**}",
+                Effect::Deny,
+            )],
         );
         for path in [
             "/Users/nadia/Downloads/Office-KeyGen.app/Contents/MacOS/run",

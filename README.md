@@ -48,8 +48,10 @@ The server runs on plain PHP hosting such as Hostinger:
 - Set `APP_URL`, the database and mail settings, and `GATEKIN_SIGNING_KEY` (from `php artisan gatekin:keys --show`) in `.env`.
 - For browser push notifications, add the keys from `php artisan gatekin:vapid --show`.
 - To post alerts to chat, set any of `GATEKIN_SLACK_WEBHOOK_URL`, `GATEKIN_TELEGRAM_BOT_TOKEN` with `GATEKIN_TELEGRAM_CHAT_ID`, or `GATEKIN_WEBHOOK_URL` (generic JSON).
+- To show VirusTotal results next to approval requests, set `GATEKIN_VIRUSTOTAL_KEY` (a free key works).
+- Offline and block spike alerts use `GATEKIN_ALERT_OFFLINE_HOURS` (default 24) and `GATEKIN_ALERT_SPIKE_PER_HOUR` (default 20).
 - Add one cron job: `* * * * * php /path/to/server/artisan schedule:run`.
-  It sends queued emails, the Monday 08:00 weekly digest, and prunes audit events older than `GATEKIN_EVENT_RETENTION_DAYS`.
+  It sends queued emails, checks alerts every five minutes, sends the Monday 08:00 weekly digest, and prunes audit events older than `GATEKIN_EVENT_RETENTION_DAYS`.
 
 Agents only make outgoing HTTPS requests, so no open ports, websockets or workers are needed.
 

@@ -11,6 +11,7 @@ use App\Http\Controllers\InstallScriptController;
 use App\Http\Controllers\PolicyController;
 use App\Http\Controllers\PresetController;
 use App\Http\Controllers\RequestController;
+use App\Http\Controllers\SoftwareController;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/dashboard')->name('home');
@@ -32,6 +33,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('computers/{computer}', [ComputerController::class, 'show'])->name('computers.show');
     Route::patch('computers/{computer}', [ComputerController::class, 'update'])->name('computers.update');
     Route::delete('computers/{computer}', [ComputerController::class, 'destroy'])->name('computers.destroy');
+
+    Route::get('software', [SoftwareController::class, 'index'])->name('software.index');
 
     Route::get('groups', [GroupController::class, 'index'])->name('groups.index');
     Route::post('groups', [GroupController::class, 'store'])->name('groups.store');

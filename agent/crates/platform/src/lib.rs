@@ -1,3 +1,4 @@
+mod inventory;
 mod notify;
 mod process;
 pub mod service;
@@ -5,6 +6,7 @@ mod signature;
 mod system;
 mod trusted;
 
+pub use inventory::{InstalledApp, installed_software};
 pub use notify::{BlockNotice, notify, prompt_block};
 pub use process::{ProcessInfo, kill, list_processes, resume, suspend};
 pub use signature::{Signature, read_signature};

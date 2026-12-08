@@ -34,9 +34,10 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property CarbonImmutable|null $fast_poll_until
  * @property string|null $sent_policy_hash
  * @property CarbonImmutable|null $tamper_detected_at
+ * @property CarbonImmutable|null $inventory_at
  * @property-read Group $group
  */
-#[Fillable(['uuid', 'group_id', 'hostname', 'os', 'os_version', 'arch', 'agent_version', 'secret', 'mode', 'mode_until', 'reported_mode', 'policy_hash', 'sent_policy_hash', 'logged_in_user', 'last_ip', 'last_seen_at', 'fast_poll_until', 'tamper_detected_at'])]
+#[Fillable(['uuid', 'group_id', 'hostname', 'os', 'os_version', 'arch', 'agent_version', 'secret', 'mode', 'mode_until', 'reported_mode', 'policy_hash', 'sent_policy_hash', 'logged_in_user', 'last_ip', 'last_seen_at', 'inventory_at', 'fast_poll_until', 'tamper_detected_at'])]
 #[Hidden(['secret'])]
 class Computer extends Model
 {
@@ -54,6 +55,7 @@ class Computer extends Model
             'last_seen_at' => 'datetime',
             'fast_poll_until' => 'datetime',
             'tamper_detected_at' => 'datetime',
+            'inventory_at' => 'datetime',
         ];
     }
 
@@ -67,6 +69,12 @@ class Computer extends Model
     public function events(): HasMany
     {
         return $this->hasMany(Event::class);
+    }
+
+    /** @return HasMany<Software, $this> */
+    public function software(): HasMany
+    {
+        return $this->hasMany(Software::class);
     }
 
     /** @return HasMany<ApprovalRequest, $this> */

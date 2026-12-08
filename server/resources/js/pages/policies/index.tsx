@@ -296,7 +296,10 @@ function Presets({
         >
             <ul className="divide-y">
                 {presets.map((p) => (
-                    <li key={p.key} className="flex items-center gap-4 px-4 py-3">
+                    <li
+                        key={p.key}
+                        className="flex items-center gap-4 px-4 py-3"
+                    >
                         <div className="min-w-0 flex-1">
                             <p className="text-sm font-medium">{p.name}</p>
                             <p className="text-xs text-muted-foreground">
