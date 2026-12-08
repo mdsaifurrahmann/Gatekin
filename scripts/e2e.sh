@@ -114,7 +114,7 @@ runs_now() {
     wait "$pid" 2>/dev/null || true
     return 1
 }
-eventually 20 runs_now || fail "approved program is still blocked"
+eventually 20 runs_now 2>/dev/null || fail "approved program is still blocked"
 pass "program stays running after approval"
 resolved() { [[ "$(agent_status)" == *"0 open requests"* ]]; }
 eventually 20 resolved || fail "agent did not record the decision"
