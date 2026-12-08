@@ -13,13 +13,12 @@ base64.workspace = true
 sha2.workspace = true
 hex.workspace = true
 ed25519-dalek.workspace = true
-chrono.workspace = true
+jiff.workspace = true
 globset.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
-ed25519-dalek = { workspace = true, features = ["rand_core"] }
-rand.workspace = true
+ed25519-dalek.workspace = true
 tempfile.workspace = true
 
 [lints]

@@ -11,7 +11,7 @@ use crate::state::Shared;
 const EVENT_BATCH: usize = 500;
 const MAX_BACKOFF: Duration = Duration::from_secs(300);
 const INVENTORY_SCAN: Duration = Duration::from_secs(15 * 60);
-const INVENTORY_RESEND: chrono::TimeDelta = chrono::TimeDelta::hours(24);
+const INVENTORY_RESEND: Duration = Duration::from_secs(24 * 3600);
 
 pub struct Syncer {
     shared: Arc<Shared>,
@@ -97,7 +97,7 @@ impl Syncer {
         }
         self.shared
             .outbox()
-            .set_state("last_sync", &chrono::Utc::now().to_rfc3339())?;
+            .set_state("last_sync", &jiff::Timestamp::now().to_string())?;
         if let Err(e) = self.send_inventory() {
             tracing::warn!("inventory upload failed: {e:#}");
         }
@@ -129,15 +129,17 @@ impl Syncer {
             outbox.get_state("inventory_hash")?.as_deref() == Some(fingerprint.as_str());
         let recent = outbox
             .get_state("inventory_sent_at")?
-            .and_then(|t| chrono::DateTime::parse_from_rfc3339(&t).ok())
-            .is_some_and(|t| chrono::Utc::now() - t.to_utc() < INVENTORY_RESEND);
+            .and_then(|t| t.parse::<jiff::Timestamp>().ok())
+            .is_some_and(|t| {
+                jiff::Timestamp::now().duration_since(t).unsigned_abs() < INVENTORY_RESEND
+            });
         if unchanged && recent {
             return Ok(());
         }
 
         self.client.send_inventory(&software)?;
         outbox.set_state("inventory_hash", &fingerprint)?;
-        outbox.set_state("inventory_sent_at", &chrono::Utc::now().to_rfc3339())?;
+        outbox.set_state("inventory_sent_at", &jiff::Timestamp::now().to_string())?;
         tracing::info!(apps = software.len(), "inventory sent");
         Ok(())
     }

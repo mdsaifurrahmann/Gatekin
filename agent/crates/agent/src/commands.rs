@@ -192,13 +192,13 @@ pub fn status(data_dir: &Path) -> Result<()> {
     );
     let last_sync = outbox
         .get_state("last_sync")?
-        .and_then(|at| chrono::DateTime::parse_from_rfc3339(&at).ok())
+        .and_then(|at| at.parse::<jiff::Timestamp>().ok())
         .map(|at| {
-            let at = at.with_timezone(&chrono::Utc);
-            let ago = (chrono::Utc::now() - at).num_seconds().max(0);
+            let ago = jiff::Timestamp::now().duration_since(at).as_secs().max(0);
             format!(
                 "{} ({})",
-                at.with_timezone(&chrono::Local).format("%Y-%m-%d %H:%M:%S"),
+                at.to_zoned(jiff::tz::TimeZone::system())
+                    .strftime("%Y-%m-%d %H:%M:%S"),
                 human_ago(ago)
             )
         })

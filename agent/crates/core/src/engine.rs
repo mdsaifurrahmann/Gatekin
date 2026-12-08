@@ -1,5 +1,5 @@
-use chrono::{DateTime, Utc};
 use globset::GlobBuilder;
+use jiff::Timestamp;
 use serde::Serialize;
 
 use crate::identity::Identity;
@@ -26,7 +26,7 @@ impl Verdict {
     }
 }
 
-pub fn evaluate(policy: &Policy, identity: &Identity, now: DateTime<Utc>) -> Verdict {
+pub fn evaluate(policy: &Policy, identity: &Identity, now: Timestamp) -> Verdict {
     let hit = policy
         .rules
         .iter()
@@ -102,12 +102,9 @@ fn path_matches(pattern: &str, path: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::TimeZone;
 
-    fn now() -> DateTime<Utc> {
-        Utc.with_ymd_and_hms(2026, 12, 9, 12, 0, 0)
-            .single()
-            .unwrap_or_default()
+    fn now() -> Timestamp {
+        Timestamp::from_second(1_796_817_600).expect("valid timestamp")
     }
 
     fn identity(path: &str, sha: &str, team: Option<&str>) -> Identity {
@@ -191,7 +188,7 @@ mod tests {
     #[test]
     fn expired_rules_are_ignored() {
         let mut allow = rule(1, Matcher::Sha256, "aa", Effect::Allow);
-        allow.expires_at = Some(now() - chrono::Duration::minutes(1));
+        allow.expires_at = Some(now() - jiff::SignedDuration::from_mins(1));
         let verdict = evaluate(
             &policy(Mode::Secure, vec![allow]),
             &identity("/tmp/x", "aa", None),

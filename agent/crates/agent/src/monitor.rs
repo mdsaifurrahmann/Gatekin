@@ -1,4 +1,3 @@
-use chrono::Utc;
 use gatekin_client::{AgentEvent, PendingRequest};
 use gatekin_core::{Action, Identity, Mode, Verdict, evaluate, sha256_file};
 use gatekin_platform::{BlockNotice, ProcessInfo};
@@ -151,7 +150,11 @@ impl Monitor {
             return;
         }
 
-        let verdict = evaluate(&self.shared.active().policy, &identity, Utc::now());
+        let verdict = evaluate(
+            &self.shared.active().policy,
+            &identity,
+            jiff::Timestamp::now(),
+        );
         if verdict.should_kill() {
             gatekin_platform::kill(process.pid);
         } else if paused {

@@ -79,7 +79,11 @@ mod tests {
     }
 
     fn setup() -> (SigningKey, String) {
-        let key = SigningKey::generate(&mut rand::rngs::OsRng);
+        keypair(7)
+    }
+
+    fn keypair(seed: u8) -> (SigningKey, String) {
+        let key = SigningKey::from_bytes(&[seed; 32]);
         let public = STANDARD.encode(key.verifying_key().to_bytes());
         (key, public)
     }
@@ -109,7 +113,7 @@ mod tests {
     #[test]
     fn rejects_a_bundle_signed_by_another_key() {
         let (key, _) = setup();
-        let (_, other_public) = setup();
+        let (_, other_public) = keypair(8);
 
         assert_eq!(
             sign(&key, PAYLOAD).verify(&other_public, "c-1"),

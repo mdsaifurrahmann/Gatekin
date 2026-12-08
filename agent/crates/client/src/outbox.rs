@@ -1,5 +1,5 @@
 use anyhow::Result;
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
@@ -11,7 +11,7 @@ pub struct AgentEvent {
     pub kind: String,
     pub action: Option<String>,
     pub severity: String,
-    pub occurred_at: DateTime<Utc>,
+    pub occurred_at: Timestamp,
     pub username: Option<String>,
     pub path: Option<String>,
     pub sha256: Option<String>,
@@ -26,7 +26,7 @@ impl AgentEvent {
             kind: kind.into(),
             action: None,
             severity: "info".into(),
-            occurred_at: Utc::now(),
+            occurred_at: Timestamp::now(),
             username: None,
             path: None,
             sha256: None,
@@ -123,7 +123,7 @@ impl Outbox {
                 request.username,
                 request.publisher,
                 request.reason,
-                Utc::now().to_rfc3339()
+                Timestamp::now().to_string()
             ],
         )?;
         Ok(())
