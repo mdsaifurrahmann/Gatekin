@@ -8,6 +8,7 @@ use App\Http\Controllers\ComputerController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EnrollmentTokenController;
 use App\Http\Controllers\GroupController;
+use App\Http\Controllers\HardeningController;
 use App\Http\Controllers\InstallScriptController;
 use App\Http\Controllers\PolicyController;
 use App\Http\Controllers\PresetController;
@@ -37,6 +38,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('applications', [ApplicationController::class, 'index'])->name('applications.index');
     Route::put('applications/{slug}', [ApplicationController::class, 'update'])->name('applications.update');
+    Route::get('hardening', [HardeningController::class, 'index'])->name('hardening.index');
     Route::get('software', [SoftwareController::class, 'index'])->name('software.index');
 
     Route::get('groups', [GroupController::class, 'index'])->name('groups.index');

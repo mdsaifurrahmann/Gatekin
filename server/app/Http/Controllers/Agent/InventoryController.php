@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Computer;
 use App\Models\Event;
 use App\Models\Software;
+use App\Support\Hardening;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -25,6 +26,8 @@ class InventoryController extends Controller
             'software.*.publisher' => ['nullable', 'string', 'max:255'],
             'software.*.bundle_id' => ['nullable', 'string', 'max:255'],
             'software.*.path' => ['nullable', 'string', 'max:1024'],
+            'hardening' => ['sometimes', 'array:'.implode(',', Hardening::CHECKS)],
+            'hardening.*' => ['boolean'],
         ]);
 
         $now = now();
@@ -39,7 +42,7 @@ class InventoryController extends Controller
             ])
             ->keyBy('key');
 
-        DB::transaction(function () use ($computer, $incoming, $now) {
+        DB::transaction(function () use ($request, $computer, $incoming, $now) {
             $existing = Software::where('computer_id', $computer->id)->get()->keyBy('key');
             $firstReport = $computer->inventory_at === null;
             $events = [];
@@ -66,7 +69,10 @@ class InventoryController extends Controller
                 Event::insert($events);
             }
 
-            $computer->forceFill(['inventory_at' => $now])->save();
+            $computer->forceFill([
+                'inventory_at' => $now,
+                'hardening' => $request->has('hardening') ? $request->collect('hardening')->map(fn ($v) => (bool) $v)->all() : $computer->hardening,
+            ])->save();
         });
 
         return response()->json(['software' => $incoming->count()]);

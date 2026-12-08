@@ -123,7 +123,8 @@ impl Syncer {
                 path: a.path,
             })
             .collect();
-        let fingerprint = SoftwareItem::fingerprint(&software);
+        let hardening = gatekin_platform::hardening();
+        let fingerprint = format!("{}:{hardening:?}", SoftwareItem::fingerprint(&software));
         let outbox = self.shared.outbox();
         let unchanged =
             outbox.get_state("inventory_hash")?.as_deref() == Some(fingerprint.as_str());
@@ -137,7 +138,7 @@ impl Syncer {
             return Ok(());
         }
 
-        self.client.send_inventory(&software)?;
+        self.client.send_inventory(&software, &hardening)?;
         outbox.set_state("inventory_hash", &fingerprint)?;
         outbox.set_state("inventory_sent_at", &jiff::Timestamp::now().to_string())?;
         tracing::info!(apps = software.len(), "inventory sent");

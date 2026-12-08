@@ -35,9 +35,10 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string|null $sent_policy_hash
  * @property CarbonImmutable|null $tamper_detected_at
  * @property CarbonImmutable|null $inventory_at
+ * @property array<string, bool>|null $hardening
  * @property-read Group $group
  */
-#[Fillable(['uuid', 'group_id', 'hostname', 'os', 'os_version', 'arch', 'agent_version', 'secret', 'mode', 'mode_until', 'reported_mode', 'policy_hash', 'sent_policy_hash', 'logged_in_user', 'last_ip', 'last_seen_at', 'inventory_at', 'fast_poll_until', 'tamper_detected_at'])]
+#[Fillable(['uuid', 'group_id', 'hostname', 'os', 'os_version', 'arch', 'agent_version', 'secret', 'mode', 'mode_until', 'reported_mode', 'policy_hash', 'sent_policy_hash', 'logged_in_user', 'last_ip', 'last_seen_at', 'inventory_at', 'hardening', 'fast_poll_until', 'tamper_detected_at'])]
 #[Hidden(['secret'])]
 class Computer extends Model
 {
@@ -56,6 +57,7 @@ class Computer extends Model
             'fast_poll_until' => 'datetime',
             'tamper_detected_at' => 'datetime',
             'inventory_at' => 'datetime',
+            'hardening' => 'array',
         ];
     }
 

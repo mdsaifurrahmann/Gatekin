@@ -1,3 +1,4 @@
+mod hardening;
 mod inventory;
 mod notify;
 mod process;
@@ -6,6 +7,7 @@ mod signature;
 mod system;
 mod trusted;
 
+pub use hardening::{Hardening, hardening};
 pub use inventory::{InstalledApp, installed_software};
 pub use notify::{BlockNotice, notify, prompt_block};
 pub use process::{ProcessInfo, kill, list_processes, resume, suspend};

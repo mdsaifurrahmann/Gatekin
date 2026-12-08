@@ -8,6 +8,7 @@ import {
 } from '@/components/gk/badges';
 import { CopyField } from '@/components/gk/copy-field';
 import { EventTable } from '@/components/gk/event-table';
+import { HardeningMark } from '@/components/gk/hardening-mark';
 import { NativeSelect } from '@/components/gk/native-select';
 import { EmptyState, PageHeader, Section } from '@/components/gk/page-header';
 import { Button } from '@/components/ui/button';
@@ -46,6 +47,7 @@ type Detail = Computer & {
     enrolled_at: string | null;
     tamper_detected_at: string | null;
     uninstall_code: string | null;
+    hardening: Record<string, boolean | null> | null;
 };
 
 type Props = {
@@ -69,6 +71,14 @@ type Installed = {
     name: string;
     sha256: string;
     created_at: string | null;
+};
+
+const hardeningLabel: Record<string, string> = {
+    firewall: 'Firewall',
+    disk_encryption: 'Disk encryption',
+    app_protection: 'Gatekeeper or SmartScreen',
+    system_integrity: 'SIP or Defender',
+    user_is_admin: 'Standard user (not admin)',
 };
 
 const modeHelp: Record<Mode, string> = {
@@ -456,6 +466,34 @@ export default function ComputerShow({
                             canManage={auth.can.manage}
                         />
                     </Section>
+
+                    {computer.hardening && (
+                        <Section title="Hardening">
+                            <dl className="divide-y text-sm">
+                                {Object.entries(hardeningLabel).map(
+                                    ([key, label]) => (
+                                        <div
+                                            key={key}
+                                            className="flex items-center justify-between px-4 py-2.5"
+                                        >
+                                            <dt className="text-muted-foreground">
+                                                {label}
+                                            </dt>
+                                            <dd>
+                                                <HardeningMark
+                                                    value={
+                                                        computer.hardening?.[
+                                                            key
+                                                        ] ?? null
+                                                    }
+                                                />
+                                            </dd>
+                                        </div>
+                                    ),
+                                )}
+                            </dl>
+                        </Section>
+                    )}
 
                     <Section title="Details">
                         <dl className="divide-y text-sm">

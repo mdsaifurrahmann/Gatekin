@@ -13,6 +13,7 @@ use App\Models\Event;
 use App\Models\Group;
 use App\Models\Policy;
 use App\Models\Software;
+use App\Support\Hardening;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -53,6 +54,7 @@ class ComputerController extends Controller
                 'reported_mode' => $computer->reported_mode,
                 'enrolled_at' => $computer->created_at?->toIso8601String(),
                 'tamper_detected_at' => $computer->tamper_detected_at?->toIso8601String(),
+                'hardening' => $computer->hardening === null ? null : Hardening::results($computer->hardening),
                 'uninstall_code' => $request->user()->can('manage') ? $computer->uninstallCode() : null,
             ],
             'events' => Event::where('computer_id', $computer->id)->latest('occurred_at')->limit(50)->get()

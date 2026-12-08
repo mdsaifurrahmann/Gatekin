@@ -164,14 +164,25 @@ impl Client {
         Ok(accepted.accepted)
     }
 
-    pub fn send_inventory(&self, software: &[SoftwareItem]) -> Result<(), ApiError> {
+    pub fn send_inventory(
+        &self,
+        software: &[SoftwareItem],
+        hardening: &std::collections::BTreeMap<&'static str, bool>,
+    ) -> Result<(), ApiError> {
         #[derive(Serialize)]
         struct Inventory<'a> {
             software: &'a [SoftwareItem],
+            hardening: &'a std::collections::BTreeMap<&'static str, bool>,
         }
         #[derive(Deserialize)]
         struct Ack {}
-        let _: Ack = self.post_json("api/agent/v1/inventory", &Inventory { software })?;
+        let _: Ack = self.post_json(
+            "api/agent/v1/inventory",
+            &Inventory {
+                software,
+                hardening,
+            },
+        )?;
         Ok(())
     }
 

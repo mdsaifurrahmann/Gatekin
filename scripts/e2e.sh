@@ -125,6 +125,8 @@ if [ "$(uname)" = "Darwin" ]; then
     inventory() { [ "$(sql "SELECT COUNT(*) FROM software WHERE name = 'Safari'")" -ge 1 ]; }
     eventually 20 inventory || fail "installed apps did not reach the server"
     pass "$(sql 'SELECT COUNT(*) FROM software') installed apps reported"
+    [ -n "$(sql 'SELECT hardening FROM computers WHERE inventory_at IS NOT NULL')" ] || fail "hardening report missing"
+    pass "hardening: $(sql 'SELECT hardening FROM computers WHERE inventory_at IS NOT NULL')"
 fi
 
 step "Status"

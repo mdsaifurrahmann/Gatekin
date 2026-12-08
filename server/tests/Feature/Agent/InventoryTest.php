@@ -56,3 +56,29 @@ it('rejects malformed inventory', function () {
     agentCall(Computer::factory()->create(), 'POST', route('agent.inventory'), ['software' => [['version' => '1']]])
         ->assertUnprocessable();
 });
+
+it('stores hardening results and shows them per computer and fleet-wide', function () {
+    $computer = Computer::factory()->create();
+
+    agentCall($computer, 'POST', route('agent.inventory'), ['software' => [], 'hardening' => [
+        'firewall' => false,
+        'disk_encryption' => true,
+        'user_is_admin' => true,
+    ]])->assertOk();
+
+    $this->actingAs(User::factory()->create());
+    $this->get(route('computers.show', $computer))->assertInertia(fn ($page) => $page
+        ->where('computer.hardening.firewall', false)
+        ->where('computer.hardening.disk_encryption', true)
+        ->where('computer.hardening.user_is_admin', false)
+        ->where('computer.hardening.app_protection', null));
+    $this->get(route('hardening.index'))->assertInertia(fn ($page) => $page
+        ->has('checks', 5)
+        ->where('computers.0.reported', true)
+        ->where('computers.0.results.firewall', false));
+});
+
+it('rejects unknown hardening checks', function () {
+    agentCall(Computer::factory()->create(), 'POST', route('agent.inventory'), ['software' => [], 'hardening' => ['nope' => true]])
+        ->assertUnprocessable();
+});

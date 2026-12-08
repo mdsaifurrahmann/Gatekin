@@ -9,6 +9,7 @@ import {
     LayoutGrid,
     ListChecks,
     ScrollText,
+    ShieldCheck,
     UsersRound,
 } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
@@ -29,6 +30,7 @@ import { index as applicationsIndex } from '@/routes/applications';
 import { index as auditIndex } from '@/routes/audit';
 import { index as computersIndex } from '@/routes/computers';
 import { index as groupsIndex } from '@/routes/groups';
+import { index as hardeningIndex } from '@/routes/hardening';
 import { index as policiesIndex } from '@/routes/policies';
 import { index as requestsIndex } from '@/routes/requests';
 import { index as softwareIndex } from '@/routes/software';
@@ -60,6 +62,7 @@ export function AppSidebar() {
         },
         { title: 'Computers', href: computersIndex(), icon: Laptop },
         { title: 'Software', href: softwareIndex(), icon: LayoutGrid },
+        { title: 'Hardening', href: hardeningIndex(), icon: ShieldCheck },
     ];
 
     const configure: NavItem[] = [
