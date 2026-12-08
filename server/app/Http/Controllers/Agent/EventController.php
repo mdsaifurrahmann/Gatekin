@@ -7,12 +7,15 @@ use App\Enums\PolicyMatcher;
 use App\Enums\PolicyScope;
 use App\Enums\ProtectionMode;
 use App\Http\Controllers\Controller;
+use App\Jobs\AlertTeam;
 use App\Models\Computer;
 use App\Models\Event;
 use App\Models\Policy;
+use App\Support\Presets;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 
 class EventController extends Controller
 {
@@ -59,11 +62,43 @@ class EventController extends Controller
             $computer->flagTamper('The agent reported tampering'.(is_array($detail) && isset($detail['reason']) ? ': '.$detail['reason'] : '.'));
         }
 
+        $this->alertPresetMatches($computer, $rows);
+
         if ($computer->effectiveMode() === ProtectionMode::Installation) {
             $this->allowInstalled($computer, $rows);
         }
 
         return response()->json(['accepted' => array_column($rows, 'uuid')]);
+    }
+
+    /** @param  list<array<string, mixed>>  $rows */
+    private function alertPresetMatches(Computer $computer, array $rows): void
+    {
+        $hits = collect($rows)
+            ->filter(fn (array $e) => $e['action'] === 'blocked')
+            ->mapWithKeys(fn (array $e) => [(int) (json_decode((string) $e['data'], true)['rule_id'] ?? 0) => $e])
+            ->forget(0);
+
+        if ($hits->isEmpty()) {
+            return;
+        }
+
+        Policy::whereIn('id', $hits->keys())->whereNotNull('preset')->get()
+            ->unique('preset')
+            ->each(function (Policy $policy) use ($computer, $hits) {
+                $preset = Presets::all()[$policy->preset]['name'] ?? $policy->preset;
+                if (! Cache::add("preset-alert:{$computer->id}:{$policy->preset}", true, now()->addHour())) {
+                    return;
+                }
+
+                $file = basename(str_replace('\\', '/', (string) $hits[$policy->id]['path']));
+                AlertTeam::dispatchAfterResponse(
+                    "Blocked on {$computer->hostname}: {$file}",
+                    "Matched the preset {$preset}. Someone tried to run it as ".($hits[$policy->id]['username'] ?? 'an unknown user').'.',
+                    route('computers.show', $computer),
+                    "preset-{$computer->id}-{$policy->preset}",
+                );
+            });
     }
 
     /** @param  list<array<string, mixed>>  $rows */

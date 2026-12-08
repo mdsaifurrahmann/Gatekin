@@ -9,6 +9,7 @@ use App\Models\AuditLog;
 use App\Models\Computer;
 use App\Models\Group;
 use App\Models\Policy;
+use App\Support\Presets;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -39,6 +40,13 @@ class PolicyController extends Controller
                     'notes' => $p->notes,
                     'created_by' => $p->creator?->name,
                 ]),
+            'presets' => collect(Presets::all())->map(fn (array $p, string $key) => [
+                'key' => $key,
+                'name' => $p['name'],
+                'description' => $p['description'],
+                'rules' => count($p['rules']),
+                'enabled' => Policy::where('preset', $key)->exists(),
+            ])->values(),
             'groups' => Group::orderBy('name')->get(['id', 'name']),
             'computers' => Computer::orderBy('hostname')->get(['id', 'hostname']),
         ]);

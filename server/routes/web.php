@@ -8,6 +8,7 @@ use App\Http\Controllers\EnrollmentTokenController;
 use App\Http\Controllers\GroupController;
 use App\Http\Controllers\InstallScriptController;
 use App\Http\Controllers\PolicyController;
+use App\Http\Controllers\PresetController;
 use App\Http\Controllers\RequestController;
 use Illuminate\Support\Facades\Route;
 
@@ -39,6 +40,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('policies', [PolicyController::class, 'index'])->name('policies.index');
     Route::post('policies', [PolicyController::class, 'store'])->name('policies.store');
+    Route::put('presets/{preset}', [PresetController::class, 'update'])->name('presets.update');
     Route::delete('policies/{policy}', [PolicyController::class, 'destroy'])->name('policies.destroy');
 
     Route::get('audit', [AuditController::class, 'index'])->name('audit.index');

@@ -26,10 +26,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $priority
  * @property CarbonImmutable|null $expires_at
  * @property string|null $notes
+ * @property string|null $preset
  * @property-read Group|null $group
  * @property-read Computer|null $computer
  */
-#[Fillable(['name', 'scope', 'group_id', 'computer_id', 'matcher', 'value', 'signer', 'effect', 'priority', 'expires_at', 'notes', 'created_by'])]
+#[Fillable(['name', 'scope', 'group_id', 'computer_id', 'matcher', 'value', 'signer', 'effect', 'priority', 'expires_at', 'notes', 'preset', 'created_by'])]
 class Policy extends Model
 {
     public const INSTALLATION_NOTE = 'Installed while the computer was in installation mode';

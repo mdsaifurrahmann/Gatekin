@@ -21,6 +21,7 @@ import { Label } from '@/components/ui/label';
 import { dateTime, shortHash } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { destroy, index as policiesIndex } from '@/routes/policies';
+import { update as updatePreset } from '@/routes/presets';
 import type { Auth, Scope } from '@/types';
 
 type Policy = {
@@ -39,8 +40,17 @@ type Policy = {
     created_by: string | null;
 };
 
+type Preset = {
+    key: string;
+    name: string;
+    description: string;
+    rules: number;
+    enabled: boolean;
+};
+
 type Props = {
     policies: Policy[];
+    presets: Preset[];
     groups: { id: number; name: string }[];
     computers: { id: number; hostname: string }[];
 };
@@ -272,7 +282,57 @@ function CreateRule({
     );
 }
 
-export default function Policies({ policies, groups, computers }: Props) {
+function Presets({
+    presets,
+    canManage,
+}: {
+    presets: Preset[];
+    canManage: boolean;
+}) {
+    return (
+        <Section
+            title="Risky software presets"
+            description="Block whole categories everywhere and alert the team when someone tries one. An approved request still wins for that computer or group."
+        >
+            <ul className="divide-y">
+                {presets.map((p) => (
+                    <li key={p.key} className="flex items-center gap-4 px-4 py-3">
+                        <div className="min-w-0 flex-1">
+                            <p className="text-sm font-medium">{p.name}</p>
+                            <p className="text-xs text-muted-foreground">
+                                {p.description} {p.rules} rules.
+                            </p>
+                        </div>
+                        {p.enabled && <Pill tone="deny">Blocking</Pill>}
+                        {canManage && (
+                            <Button
+                                size="sm"
+                                variant={p.enabled ? 'outline' : 'default'}
+                                className="w-20"
+                                onClick={() =>
+                                    router.put(
+                                        updatePreset(p.key).url,
+                                        { enabled: !p.enabled },
+                                        { preserveScroll: true },
+                                    )
+                                }
+                            >
+                                {p.enabled ? 'Turn off' : 'Turn on'}
+                            </Button>
+                        )}
+                    </li>
+                ))}
+            </ul>
+        </Section>
+    );
+}
+
+export default function Policies({
+    policies,
+    presets,
+    groups,
+    computers,
+}: Props) {
     const { auth } = usePage<{ auth: Auth }>().props;
     const scopes: Scope[] = ['computer', 'group', 'global'];
 
@@ -289,6 +349,7 @@ export default function Policies({ policies, groups, computers }: Props) {
                 }
             />
             <div className="space-y-6 p-6">
+                <Presets presets={presets} canManage={auth.can.manage} />
                 {scopes.map((scope) => {
                     const rules = policies.filter((p) => p.scope === scope);
 

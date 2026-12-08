@@ -92,7 +92,7 @@ fn path_matches(pattern: &str, path: &str) -> bool {
     };
 
     GlobBuilder::new(&normalize(pattern))
-        .case_insensitive(windows)
+        .case_insensitive(true)
         .literal_separator(true)
         .build()
         .map(|glob| glob.compile_matcher().is_match(normalize(path)))
@@ -259,5 +259,23 @@ mod tests {
             evaluate(&p, &identity("/opt/tools/sub/a", "aa", None), now()).action,
             Action::Blocked
         );
+    }
+
+    #[test]
+    fn preset_globs_match_file_names_in_any_case_and_folder() {
+        let p = policy(
+            Mode::Secure,
+            vec![rule(1, Matcher::Path, "**/{*keygen*,*keygen*/**}", Effect::Deny)],
+        );
+        for path in [
+            "/Users/nadia/Downloads/Office-KeyGen.app/Contents/MacOS/run",
+            "C:\\Users\\nadia\\Downloads\\Adobe_Keygen.exe",
+        ] {
+            assert_eq!(
+                evaluate(&p, &identity(path, "aa", None), now()).rule_id,
+                Some(1),
+                "{path}"
+            );
+        }
     }
 }
