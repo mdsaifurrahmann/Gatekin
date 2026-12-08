@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\AlertType;
 use App\Enums\ProtectionMode;
 use App\Http\Resources\ComputerSummary;
+use App\Models\Alert;
 use App\Models\ApprovalRequest;
 use App\Models\AuditLog;
 use App\Models\Computer;
@@ -93,6 +95,8 @@ class ComputerController extends Controller
 
         if ($data['clear_tamper'] ?? false) {
             $computer->tamper_detected_at = null;
+            Alert::resolveKey(AlertType::Tamper->value."-{$computer->id}");
+            Alert::resolveKey(AlertType::PolicyMismatch->value."-{$computer->id}");
         }
 
         $changes = $computer->getDirty();

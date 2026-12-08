@@ -10,3 +10,4 @@ Schedule::command('queue:work', ['--stop-when-empty', '--max-time' => 55, '--tri
     ->withoutOverlapping(5);
 
 Schedule::command('gatekin:digest')->weeklyOn(1, '08:00');
+Schedule::command('gatekin:check-alerts')->everyFiveMinutes();

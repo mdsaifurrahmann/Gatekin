@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AlertController;
 use App\Http\Controllers\AuditController;
 use App\Http\Controllers\BaselineController;
 use App\Http\Controllers\ComputerController;
@@ -19,6 +20,9 @@ Route::get('install/windows.ps1', [InstallScriptController::class, 'windows'])->
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
+
+    Route::post('alerts/{alert}/acknowledge', [AlertController::class, 'acknowledge'])->name('alerts.acknowledge');
+    Route::post('alerts/{alert}/resolve', [AlertController::class, 'resolve'])->name('alerts.resolve');
 
     Route::get('requests', [RequestController::class, 'index'])->name('requests.index');
     Route::post('requests/{approvalRequest}/approve', [RequestController::class, 'approve'])->name('requests.approve');

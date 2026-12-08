@@ -22,4 +22,16 @@ return [
         'url' => env('GATEKIN_WEBHOOK_URL'),
     ],
     'event_retention_days' => (int) env('GATEKIN_EVENT_RETENTION_DAYS', 180),
+
+    'alerts' => [
+        'offline_after_hours' => (int) env('GATEKIN_ALERT_OFFLINE_HOURS', 24),
+        'spike_per_hour' => (int) env('GATEKIN_ALERT_SPIKE_PER_HOUR', 20),
+        'notify' => [
+            'tamper' => true,
+            'policy_mismatch' => true,
+            'preset' => true,
+            'offline' => (bool) env('GATEKIN_ALERT_NOTIFY_OFFLINE', true),
+            'block_spike' => true,
+        ],
+    ],
 ];

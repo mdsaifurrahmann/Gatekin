@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Agent;
 
+use App\Enums\AlertType;
 use App\Enums\RequestStatus;
 use App\Http\Controllers\Controller;
 use App\Models\ApprovalRequest;
@@ -53,7 +54,7 @@ class SyncController extends Controller
                 'occurred_at' => now(),
                 'data' => ['expected' => $bundle['hash'], 'reported' => $reported],
             ]);
-            $computer->flagTamper('The agent is not running the policy the server sent. Its policy file may have been altered.');
+            $computer->flagTamper('The agent is not running the policy the server sent. Its policy file may have been altered.', AlertType::PolicyMismatch);
         }
 
         $computer->forceFill(['sent_policy_hash' => $reported === $bundle['hash'] ? null : $bundle['hash']])->save();

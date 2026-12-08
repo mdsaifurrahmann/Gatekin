@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\RequestStatus;
 use App\Http\Resources\ComputerSummary;
+use App\Models\Alert;
 use App\Models\ApprovalRequest;
 use App\Models\Computer;
 use App\Models\Event;
@@ -42,6 +43,8 @@ class DashboardController extends Controller
                 'pending' => ApprovalRequest::where('status', RequestStatus::Pending)->count(),
                 'blocked_24h' => (clone $blocked)->count(),
             ],
+            'alerts' => Alert::open()->with('acknowledger:id,name')->latest()->limit(20)->get()
+                ->map(fn (Alert $a) => AlertController::present($a)),
             'timeline' => $timeline,
             'topBlocked' => (clone $blocked)
                 ->select('sha256', DB::raw('MAX(path) as path'), DB::raw('COUNT(*) as hits'), DB::raw('COUNT(DISTINCT computer_id) as computers'))

@@ -1,13 +1,16 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { ArrowUpRight } from 'lucide-react';
 import { ModeBadge, OsMark, StatusBadge } from '@/components/gk/badges';
 import { EmptyState, PageHeader, Section } from '@/components/gk/page-header';
+import { Pill } from '@/components/gk/pill';
+import { Button } from '@/components/ui/button';
 import { fileName, shortHash, timeAgo } from '@/lib/format';
 import { dashboard } from '@/routes';
+import { acknowledge, resolve } from '@/routes/alerts';
 import { show as computerShow } from '@/routes/computers';
 import { index as groupsIndex } from '@/routes/groups';
 import { index as requestsIndex } from '@/routes/requests';
-import type { ApprovalRequest, Computer } from '@/types';
+import type { ApprovalRequest, Auth, Computer } from '@/types';
 
 type Props = {
     stats: {
@@ -26,7 +29,86 @@ type Props = {
     }[];
     pending: ApprovalRequest[];
     attention: Computer[];
+    alerts: Alert[];
 };
+
+type Alert = {
+    id: number;
+    type: string;
+    label: string;
+    title: string;
+    body: string;
+    computer_id: number | null;
+    created_at: string | null;
+    acknowledged_by: string | null;
+};
+
+function Alerts({ alerts }: { alerts: Alert[] }) {
+    const { auth } = usePage<{ auth: Auth }>().props;
+    const post = (url: string) => router.post(url, {}, { preserveScroll: true });
+
+    return (
+        <Section
+            title="Alerts"
+            description="Tamper, risky software, offline computers and block spikes. Resolve once handled."
+        >
+            <ul className="divide-y">
+                {alerts.map((a) => (
+                    <li
+                        key={a.id}
+                        className="flex flex-wrap items-center gap-3 px-4 py-3"
+                    >
+                        <Pill tone={a.acknowledged_by ? 'neutral' : 'deny'}>
+                            {a.label}
+                        </Pill>
+                        <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-medium">
+                                {a.computer_id ? (
+                                    <Link
+                                        href={computerShow(a.computer_id)}
+                                        className="hover:underline"
+                                    >
+                                        {a.title}
+                                    </Link>
+                                ) : (
+                                    a.title
+                                )}
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                                {a.body}
+                                {a.created_at && ` · ${timeAgo(a.created_at)}`}
+                                {a.acknowledged_by &&
+                                    ` · Seen by ${a.acknowledged_by}`}
+                            </p>
+                        </div>
+                        {auth.can.approve && (
+                            <div className="flex gap-2">
+                                {!a.acknowledged_by && (
+                                    <Button
+                                        size="sm"
+                                        variant="ghost"
+                                        onClick={() =>
+                                            post(acknowledge(a.id).url)
+                                        }
+                                    >
+                                        Acknowledge
+                                    </Button>
+                                )}
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => post(resolve(a.id).url)}
+                                >
+                                    Resolve
+                                </Button>
+                            </div>
+                        )}
+                    </li>
+                ))}
+            </ul>
+        </Section>
+    );
+}
 
 function Stat({
     label,
@@ -113,6 +195,7 @@ export default function Dashboard({
     timeline,
     topBlocked,
     pending,
+    alerts,
     attention,
 }: Props) {
     const coverage = stats.computers
@@ -143,6 +226,8 @@ export default function Dashboard({
                         </EmptyState>
                     </Section>
                 ) : null}
+
+                {alerts.length > 0 && <Alerts alerts={alerts} />}
 
                 <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                     <Stat

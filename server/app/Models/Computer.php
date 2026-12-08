@@ -2,8 +2,8 @@
 
 namespace App\Models;
 
+use App\Enums\AlertType;
 use App\Enums\ProtectionMode;
-use App\Jobs\AlertTeam;
 use Carbon\CarbonImmutable;
 use Database\Factories\ComputerFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -75,19 +75,11 @@ class Computer extends Model
         return $this->hasMany(ApprovalRequest::class);
     }
 
-    public function flagTamper(string $reason): void
+    public function flagTamper(string $reason, AlertType $type = AlertType::Tamper): void
     {
-        $first = $this->tamper_detected_at === null;
         $this->forceFill(['tamper_detected_at' => now()])->save();
 
-        if ($first) {
-            AlertTeam::dispatchAfterResponse(
-                "Tamper alert: {$this->hostname}",
-                $reason,
-                route('computers.show', $this),
-                "tamper-{$this->id}",
-            );
-        }
+        Alert::raise($type, "{$type->value}-{$this->id}", $this, "Tamper alert: {$this->hostname}", $reason);
     }
 
     public function uninstallCode(): string

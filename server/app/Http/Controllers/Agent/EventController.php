@@ -2,12 +2,13 @@
 
 namespace App\Http\Controllers\Agent;
 
+use App\Enums\AlertType;
 use App\Enums\PolicyEffect;
 use App\Enums\PolicyMatcher;
 use App\Enums\PolicyScope;
 use App\Enums\ProtectionMode;
 use App\Http\Controllers\Controller;
-use App\Jobs\AlertTeam;
+use App\Models\Alert;
 use App\Models\Computer;
 use App\Models\Event;
 use App\Models\Policy;
@@ -15,7 +16,6 @@ use App\Support\Presets;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Cache;
 
 class EventController extends Controller
 {
@@ -87,16 +87,13 @@ class EventController extends Controller
             ->unique('preset')
             ->each(function (Policy $policy) use ($computer, $hits) {
                 $preset = Presets::all()[$policy->preset]['name'] ?? $policy->preset;
-                if (! Cache::add("preset-alert:{$computer->id}:{$policy->preset}", true, now()->addHour())) {
-                    return;
-                }
-
                 $file = basename(str_replace('\\', '/', (string) $hits[$policy->id]['path']));
-                AlertTeam::dispatchAfterResponse(
+                Alert::raise(
+                    AlertType::Preset,
+                    "preset-{$computer->id}-{$policy->preset}",
+                    $computer,
                     "Blocked on {$computer->hostname}: {$file}",
                     "Matched the preset {$preset}. Someone tried to run it as ".($hits[$policy->id]['username'] ?? 'an unknown user').'.',
-                    route('computers.show', $computer),
-                    "preset-{$computer->id}-{$policy->preset}",
                 );
             });
     }
