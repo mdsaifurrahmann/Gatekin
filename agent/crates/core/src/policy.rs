@@ -59,6 +59,15 @@ pub struct Policy {
     pub computer: String,
     pub mode: Mode,
     pub rules: Vec<Rule>,
+    #[serde(default)]
+    pub web: WebPolicy,
+}
+
+/// Domains the agent blocks through the managed section of the hosts file.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WebPolicy {
+    #[serde(default)]
+    pub block: Vec<String>,
 }
 
 impl Policy {
@@ -74,6 +83,7 @@ impl Policy {
             computer: computer.to_string(),
             mode: Mode::Learning,
             rules: Vec::new(),
+            web: WebPolicy::default(),
         }
     }
 }

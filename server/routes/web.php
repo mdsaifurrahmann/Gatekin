@@ -14,6 +14,7 @@ use App\Http\Controllers\PolicyController;
 use App\Http\Controllers\PresetController;
 use App\Http\Controllers\RequestController;
 use App\Http\Controllers\SoftwareController;
+use App\Http\Controllers\WebController;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/dashboard')->name('home');
@@ -40,6 +41,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('applications/{slug}', [ApplicationController::class, 'update'])->name('applications.update');
     Route::get('hardening', [HardeningController::class, 'index'])->name('hardening.index');
     Route::get('software', [SoftwareController::class, 'index'])->name('software.index');
+
+    Route::get('web', [WebController::class, 'index'])->name('web.index');
+    Route::put('web/categories/{category}', [WebController::class, 'category'])->name('web.categories.update');
+    Route::post('web/rules', [WebController::class, 'store'])->name('web.rules.store');
+    Route::delete('web/rules/{rule}', [WebController::class, 'destroy'])->name('web.rules.destroy');
 
     Route::get('groups', [GroupController::class, 'index'])->name('groups.index');
     Route::post('groups', [GroupController::class, 'store'])->name('groups.store');

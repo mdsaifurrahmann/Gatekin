@@ -7,6 +7,7 @@ pub mod service;
 mod signature;
 mod system;
 mod trusted;
+mod web;
 
 pub use hardening::{Hardening, hardening};
 pub use installer::{installer_package, is_installer};
@@ -16,3 +17,4 @@ pub use process::{ProcessInfo, kill, list_processes, resume, suspend};
 pub use signature::{Signature, read_signature};
 pub use system::{SystemInfo, console_user, current_uid, system_info, user_name};
 pub use trusted::is_os_trusted;
+pub use web::{HostsChange, apply_hosts, hosts_override, hosts_path, set_browser_doh};

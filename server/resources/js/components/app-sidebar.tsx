@@ -4,6 +4,7 @@ import {
     BookOpen,
     FolderGit2,
     Gauge,
+    Globe,
     Inbox,
     Laptop,
     LayoutGrid,
@@ -31,6 +32,7 @@ import { index as auditIndex } from '@/routes/audit';
 import { index as computersIndex } from '@/routes/computers';
 import { index as groupsIndex } from '@/routes/groups';
 import { index as hardeningIndex } from '@/routes/hardening';
+import { index as webIndex } from '@/routes/web';
 import { index as policiesIndex } from '@/routes/policies';
 import { index as requestsIndex } from '@/routes/requests';
 import { index as softwareIndex } from '@/routes/software';
@@ -73,6 +75,7 @@ export function AppSidebar() {
             icon: AppWindow,
         },
         { title: 'Policies', href: policiesIndex(), icon: ListChecks },
+        { title: 'Web', href: webIndex(), icon: Globe },
         { title: 'Audit log', href: auditIndex(), icon: ScrollText },
     ];
 

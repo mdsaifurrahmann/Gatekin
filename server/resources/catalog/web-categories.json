@@ -1,0 +1,62 @@
+{
+    "social": {
+        "name": "Social media",
+        "description": "Social networks, short video and messaging sites.",
+        "domains": [
+            "facebook.com",
+            "fb.com",
+            "messenger.com",
+            "instagram.com",
+            "threads.net",
+            "tiktok.com",
+            "x.com",
+            "twitter.com",
+            "snapchat.com",
+            "pinterest.com",
+            "reddit.com",
+            "tumblr.com",
+            "bsky.app",
+            "vk.com",
+            "linkedin.com"
+        ]
+    },
+    "gaming": {
+        "name": "Gaming",
+        "description": "Game stores, launchers and browser games.",
+        "domains": [
+            "store.steampowered.com",
+            "steamcommunity.com",
+            "epicgames.com",
+            "battle.net",
+            "riotgames.com",
+            "roblox.com",
+            "miniclip.com",
+            "poki.com",
+            "crazygames.com",
+            "itch.io",
+            "twitch.tv",
+            "ea.com",
+            "ubisoft.com"
+        ]
+    },
+    "warez": {
+        "name": "Piracy and warez",
+        "description": "Torrent indexes and cracked software sites, a common source of malware.",
+        "domains": [
+            "thepiratebay.org",
+            "1337x.to",
+            "rarbg.to",
+            "yts.mx",
+            "nyaa.si",
+            "fitgirl-repacks.site",
+            "getintopc.com",
+            "igggames.com",
+            "kickasstorrents.to",
+            "limetorrents.lol",
+            "torrentgalaxy.to",
+            "oceanofgames.com",
+            "skidrowreloaded.com",
+            "crackwatch.com"
+        ]
+    }
+}

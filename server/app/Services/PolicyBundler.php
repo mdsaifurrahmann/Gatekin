@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Computer;
 use App\Models\Policy;
 use App\Support\PolicySigner;
+use App\Support\WebControl;
 
 final class PolicyBundler
 {
@@ -51,6 +52,7 @@ final class PolicyBundler
             'computer' => $computer->uuid,
             'mode' => $computer->effectiveMode()->value,
             'rules' => $rules,
+            'web' => ['block' => WebControl::blocklist($computer)],
         ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
     }
 }

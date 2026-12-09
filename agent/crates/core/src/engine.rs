@@ -134,6 +134,7 @@ mod tests {
             computer: "c".into(),
             mode,
             rules,
+            web: Default::default(),
         }
     }
 

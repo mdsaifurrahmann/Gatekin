@@ -532,6 +532,7 @@ dependencies = [
  "anyhow",
  "libc",
  "plist",
+ "serde_json",
  "tempfile",
  "tracing",
  "windows-service",

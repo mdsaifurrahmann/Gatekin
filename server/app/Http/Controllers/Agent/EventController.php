@@ -62,6 +62,10 @@ class EventController extends Controller
             $computer->flagTamper('The agent reported tampering'.(is_array($detail) && isset($detail['reason']) ? ': '.$detail['reason'] : '.'));
         }
 
+        if (collect($rows)->contains('type', 'web.hosts_restored')) {
+            $computer->flagTamper('Someone edited the Gatekin section of the hosts file. The agent put the web block list back.');
+        }
+
         $this->alertPresetMatches($computer, $rows);
 
         if ($computer->effectiveMode() === ProtectionMode::Installation) {

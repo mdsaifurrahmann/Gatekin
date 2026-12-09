@@ -8,16 +8,6 @@ use App\Models\ApprovalRequest;
 use App\Models\Computer;
 use App\Models\Group;
 use App\Models\Policy;
-use App\Support\PolicySigner;
-
-function decodeBundle(array $policy): array
-{
-    $payload = base64_decode($policy['payload']);
-    $valid = sodium_crypto_sign_verify_detached(base64_decode($policy['signature']), $payload, app(PolicySigner::class)->publicKey());
-    expect($valid)->toBeTrue()->and(hash('sha256', $payload))->toBe($policy['hash']);
-
-    return json_decode($payload, true);
-}
 
 it('records the heartbeat and returns a signed bundle', function () {
     $computer = Computer::factory()->create(['last_seen_at' => now()->subHour()]);

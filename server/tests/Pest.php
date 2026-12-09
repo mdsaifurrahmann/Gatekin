@@ -2,6 +2,7 @@
 
 use App\Models\Computer;
 use App\Support\AgentSignature;
+use App\Support\PolicySigner;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -28,4 +29,27 @@ function agentCall(Computer $computer, string $method, string $uri, ?array $body
         'HTTP_X_GATEKIN_NONCE' => $nonce,
         'HTTP_X_GATEKIN_SIGNATURE' => $signature,
     ], $content);
+}
+
+function decodeBundle(array $policy): array
+{
+    $payload = base64_decode($policy['payload']);
+    $valid = sodium_crypto_sign_verify_detached(base64_decode($policy['signature']), $payload, app(PolicySigner::class)->publicKey());
+    expect($valid)->toBeTrue()->and(hash('sha256', $payload))->toBe($policy['hash']);
+
+    return json_decode($payload, true);
+}
+
+function blockedEvent(array $overrides = []): array
+{
+    return [
+        'uuid' => (string) Str::uuid(),
+        'type' => 'execution',
+        'action' => 'blocked',
+        'occurred_at' => now()->toIso8601String(),
+        'username' => 'maria',
+        'path' => 'C:\\Users\\maria\\Downloads\\game-crack.exe',
+        'sha256' => str_repeat('ab', 32),
+        ...$overrides,
+    ];
 }

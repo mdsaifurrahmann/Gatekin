@@ -1,5 +1,5 @@
 use anyhow::Result;
-use gatekin_client::{ApiError, Client, NewRequest, SoftwareItem, SyncReport};
+use gatekin_client::{AgentEvent, ApiError, Client, NewRequest, SoftwareItem, SyncReport};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
@@ -87,6 +87,7 @@ impl Syncer {
                 tracing::error!("rejected policy from server: {e:#}");
             }
         }
+        self.enforce_web();
         for decision in &response.requests {
             self.shared.outbox().resolve_request(
                 &decision.id,
@@ -102,6 +103,54 @@ impl Syncer {
             tracing::warn!("inventory upload failed: {e:#}");
         }
         Ok(Duration::from_secs(response.poll_interval.clamp(2, 3600)))
+    }
+
+    /// Keep the hosts file and browser DoH policies in line with the policy.
+    /// Runs every sync, so a hand-edited hosts file is put back within one poll.
+    fn enforce_web(&self) {
+        let block = self.shared.active().policy.web.block.clone();
+        let outbox = self.shared.outbox();
+        let applied = outbox.get_state("web_hosts").ok().flatten();
+        let change = match gatekin_platform::apply_hosts(&gatekin_platform::hosts_path(), &block) {
+            Ok(change) => change,
+            Err(e) => {
+                tracing::error!("could not update the hosts file: {e:#}");
+                return;
+            }
+        };
+        let before = change.before.join(",");
+        let after = change.after.join(",");
+        if change.changed && applied.as_deref().is_some_and(|a| a != before) {
+            let mut event = AgentEvent::new("web.hosts_restored");
+            event.severity = "warning".into();
+            event.data = Some(serde_json::json!({
+                "found": change.before,
+                "restored": change.after,
+            }));
+            if let Err(e) = outbox.push(&event) {
+                tracing::error!("could not store event: {e:#}");
+            }
+            tracing::warn!("hosts file was edited outside Gatekin, restored");
+        } else if change.changed {
+            tracing::info!(domains = block.len(), "web block list applied");
+        }
+        if applied.as_deref() != Some(after.as_str()) {
+            let _ = outbox.set_state("web_hosts", &after);
+        }
+        if gatekin_platform::hosts_override().is_some() {
+            return;
+        }
+        let doh_off = !block.is_empty();
+        if outbox.get_state("web_doh_off").ok().flatten().as_deref()
+            != Some(if doh_off { "1" } else { "0" })
+        {
+            match gatekin_platform::set_browser_doh(doh_off) {
+                Ok(()) => {
+                    let _ = outbox.set_state("web_doh_off", if doh_off { "1" } else { "0" });
+                }
+                Err(e) => tracing::warn!("could not set browser DoH policy: {e:#}"),
+            }
+        }
     }
 
     fn send_inventory(&mut self) -> Result<()> {

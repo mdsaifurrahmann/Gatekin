@@ -6,21 +6,6 @@ use App\Models\Computer;
 use App\Models\Event;
 use App\Models\Policy;
 use App\Models\User;
-use Illuminate\Support\Str;
-
-function blockedEvent(array $overrides = []): array
-{
-    return [
-        'uuid' => (string) Str::uuid(),
-        'type' => 'execution',
-        'action' => 'blocked',
-        'occurred_at' => now()->toIso8601String(),
-        'username' => 'maria',
-        'path' => 'C:\\Users\\maria\\Downloads\\game-crack.exe',
-        'sha256' => str_repeat('ab', 32),
-        ...$overrides,
-    ];
-}
 
 it('stores events and acknowledges every uuid', function () {
     $computer = Computer::factory()->create();

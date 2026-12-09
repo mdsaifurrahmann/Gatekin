@@ -39,6 +39,7 @@ eventually() {
     return 1
 }
 sql() { php -r '$p = new PDO("sqlite:".$argv[1]); echo $p->query($argv[2])->fetchColumn();' "$DB" "$1"; }
+sql_exec() { php -r '$p = new PDO("sqlite:".$argv[1]); $p->exec($argv[2]);' "$DB" "$1"; }
 
 step "Build agent"
 (cd "$ROOT/agent" && cargo build --quiet)
@@ -75,6 +76,9 @@ cc -o "$APPS/crack-game" "$WORK/game.c"
 pass "$APPS/crack-game"
 
 step "Run agent (user mode, scoped to the test folder)"
+# Debug builds manage this scratch file instead of /etc/hosts.
+export GATEKIN_HOSTS_FILE="$WORK/hosts"
+printf '127.0.0.1\tlocalhost\n::1\tlocalhost\n' >"$GATEKIN_HOSTS_FILE"
 "$AGENT" run --data-dir "$DATA" --user-mode --only-under "$APPS" --no-prompt --scan-ms 50 >"$WORK/agent.log" 2>&1 &
 PIDS+=($!)
 disown
@@ -119,6 +123,18 @@ pass "program stays running after approval"
 resolved() { [[ "$(agent_status)" == *"0 open requests"* ]]; }
 eventually 20 resolved || fail "agent did not record the decision"
 pass "agent recorded the decision"
+
+step "Web control blocks a category through the hosts file"
+sql_exec "insert into web_categories (group_id, category, created_at, updated_at) values (null, 'social', datetime('now'), datetime('now'))"
+hosts_blocked() { grep -q '^0.0.0.0 facebook.com$' "$GATEKIN_HOSTS_FILE"; }
+eventually 20 hosts_blocked || fail "hosts file never got the social block list"
+grep -q '^127.0.0.1' "$GATEKIN_HOSTS_FILE" || fail "existing hosts entries were lost"
+pass "$(grep -c '^0.0.0.0 ' "$GATEKIN_HOSTS_FILE") hosts entries blocked, existing entries kept"
+grep -v 'facebook.com' "$GATEKIN_HOSTS_FILE" >"$WORK/hosts.edited" && cp "$WORK/hosts.edited" "$GATEKIN_HOSTS_FILE"
+eventually 20 hosts_blocked || fail "agent did not restore the hand-edited hosts file"
+restored_reported() { [ "$(sql "select count(*) from events where type = 'web.hosts_restored'")" -ge 1 ]; }
+eventually 20 restored_reported || fail "hosts restore was not reported"
+pass "hand edit was reverted and reported as tamper"
 
 if [ "$(uname)" = "Darwin" ]; then
     step "Inventory"

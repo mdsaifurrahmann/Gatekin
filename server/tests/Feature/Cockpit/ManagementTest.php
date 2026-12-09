@@ -15,7 +15,7 @@ it('renders every cockpit page for every role', function (Role $role, string $ro
     $parameters = $route === 'computers.show' ? [$computer] : [];
 
     $this->actingAs(User::factory()->role($role)->create())->get(route($route, $parameters))->assertOk();
-})->with([Role::Owner, Role::Auditor])->with(['dashboard', 'requests.index', 'computers.index', 'computers.show', 'groups.index', 'policies.index', 'audit.index', 'software.index', 'applications.index', 'hardening.index']);
+})->with([Role::Owner, Role::Auditor])->with(['dashboard', 'requests.index', 'computers.index', 'computers.show', 'groups.index', 'policies.index', 'audit.index', 'software.index', 'applications.index', 'hardening.index', 'web.index']);
 
 it('creates a group in learning mode with an enrollment token', function () {
     $this->actingAs(User::factory()->create())->post(route('groups.store'), ['name' => 'Finance'])->assertRedirect();
