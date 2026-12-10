@@ -85,6 +85,8 @@ export GATEKIN_HOSTS_FILE="$WORK/hosts"
 printf '127.0.0.1\tlocalhost\n::1\tlocalhost\n' >"$GATEKIN_HOSTS_FILE"
 # Debug builds treat disk images named GKE2E* as USB sticks.
 export GATEKIN_STORAGE_TEST_IMAGES=GKE2E
+export GATEKIN_APPS_DIR="$WORK/Applications"
+mkdir -p "$GATEKIN_APPS_DIR"
 "$AGENT" run --data-dir "$DATA" --user-mode --only-under "$APPS" --no-prompt --scan-ms 50 >"$WORK/agent.log" 2>&1 &
 PIDS+=($!)
 disown
@@ -165,6 +167,20 @@ eventually 30 staged || fail "agent did not stage the update"
 [ "$(sql "select count(*) from events where type = 'agent.update_rejected'")" = "0" ] || fail "agent rejected a valid release"
 cmp -s "$AGENT" "$DATA/updates/gatekin-9.9.9" || fail "staged binary differs from the release"
 pass "release verified with the embedded key and staged"
+
+step "Install watcher records installs, updates and removals"
+fake_app() {
+    mkdir -p "$GATEKIN_APPS_DIR/E2E Notes.app/Contents"
+    printf '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>CFBundleName</key><string>E2E Notes</string><key>CFBundleShortVersionString</key><string>%s</string><key>CFBundleIdentifier</key><string>test.gatekin.notes</string></dict></plist>\n' "$1" >"$GATEKIN_APPS_DIR/E2E Notes.app/Contents/Info.plist"
+}
+install_reported() { [ "$(sql "select count(*) from events where type = '$1' and json_extract(data, '$.name') = 'E2E Notes'")" = 1 ]; }
+fake_app 1.0
+eventually 60 install_reported install.detected || fail "install was not reported"
+fake_app 2.0
+eventually 60 install_reported install.updated || fail "update was not reported"
+rm -rf "$GATEKIN_APPS_DIR/E2E Notes.app"
+eventually 60 install_reported install.removed || fail "removal was not reported"
+pass "install, update to 2.0 and removal of E2E Notes all reported"
 
 step "Web control blocks a category through the hosts file"
 sql_exec "insert into web_categories (group_id, category, created_at, updated_at) values (null, 'social', datetime('now'), datetime('now'))"

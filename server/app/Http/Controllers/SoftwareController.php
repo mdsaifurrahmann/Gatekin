@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Event;
 use App\Models\Software;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -42,6 +43,22 @@ class SoftwareController extends Controller
                     'version' => $s->version,
                     'path' => $s->path,
                     'first_seen_at' => $s->first_seen_at->toIso8601String(),
+                ]),
+            'changes' => Event::with('computer:id,hostname')
+                ->whereIn('type', ['install.detected', 'install.updated', 'install.removed'])
+                ->when($selected !== '', fn ($q) => $q->where('data->name', $selected))
+                ->latest('occurred_at')
+                ->limit(25)
+                ->get()
+                ->map(fn (Event $e) => [
+                    'id' => $e->id,
+                    'type' => $e->type,
+                    'name' => $e->data['name'] ?? null,
+                    'version' => $e->data['version'] ?? null,
+                    'previous_version' => $e->data['previous_version'] ?? null,
+                    'path' => $e->path,
+                    'occurred_at' => $e->occurred_at->toIso8601String(),
+                    'computer' => ['id' => $e->computer->id, 'hostname' => $e->computer->hostname],
                 ]),
             'reporting' => DB::table('computers')->whereNotNull('inventory_at')->count(),
         ]);

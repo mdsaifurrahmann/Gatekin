@@ -149,6 +149,12 @@ pub fn run(data_dir: PathBuf, args: RunArgs, stop: Option<Receiver<()>>) -> Resu
         .name("storage".into())
         .spawn(move || storage.run(&storage_stop))?;
 
+    let installs_stop = Arc::clone(&stop);
+    let installs = crate::installs::InstallWatcher::new(Arc::clone(&shared));
+    std::thread::Builder::new()
+        .name("installs".into())
+        .spawn(move || installs.run(&installs_stop))?;
+
     if args.guard {
         let guard_stop = Arc::clone(&stop);
         let dir = data_dir.clone();

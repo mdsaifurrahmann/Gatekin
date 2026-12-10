@@ -1,5 +1,6 @@
 mod commands;
 mod guard;
+mod installs;
 mod monitor;
 mod paths;
 mod state;

@@ -3,6 +3,7 @@ import { Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { OsMark } from '@/components/gk/badges';
 import { EmptyState, PageHeader, Section } from '@/components/gk/page-header';
+import { Pill } from '@/components/gk/pill';
 import { Input } from '@/components/ui/input';
 import { timeAgo } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -24,9 +25,33 @@ type Install = {
     first_seen_at: string;
 };
 
+type Change = {
+    id: number;
+    type: 'install.detected' | 'install.updated' | 'install.removed';
+    name: string | null;
+    version: string | null;
+    previous_version: string | null;
+    path: string | null;
+    occurred_at: string;
+    computer: Pick<Computer, 'id' | 'hostname'> | null;
+};
+
+const changeLabel: Record<Change['type'], string> = {
+    'install.detected': 'Installed',
+    'install.updated': 'Updated',
+    'install.removed': 'Removed',
+};
+
+const changeTone: Record<Change['type'], 'allow' | 'info' | 'neutral'> = {
+    'install.detected': 'allow',
+    'install.updated': 'info',
+    'install.removed': 'neutral',
+};
+
 type Props = {
     apps: App[];
     installs: Install[];
+    changes: Change[];
     filters: { search: string; name: string };
     reporting: number;
 };
@@ -34,6 +59,7 @@ type Props = {
 export default function SoftwareIndex({
     apps,
     installs,
+    changes,
     filters,
     reporting,
 }: Props) {
@@ -184,6 +210,65 @@ export default function SoftwareIndex({
                             </Section>
                         </div>
                     )}
+                </div>
+            )}
+            {changes.length > 0 && (
+                <div className="border-t p-6">
+                    <Section
+                        title="Recent changes"
+                        description={
+                            filters.name
+                                ? `Installs, updates and removals of ${filters.name}`
+                                : 'Every install, update and removal, whether or not the app was allowed to run'
+                        }
+                    >
+                        <ul className="divide-y">
+                            {changes.map((c) => (
+                                <li
+                                    key={c.id}
+                                    className="flex items-center gap-3 px-4 py-2.5"
+                                >
+                                    <Pill
+                                        tone={changeTone[c.type]}
+                                        className="w-[4.5rem] justify-center"
+                                    >
+                                        {changeLabel[c.type]}
+                                    </Pill>
+                                    <div className="min-w-0 flex-1">
+                                        <p className="truncate text-sm font-medium">
+                                            {c.name ?? '-'}
+                                            <span className="ml-2 font-mono text-xs font-normal text-muted-foreground">
+                                                {c.previous_version
+                                                    ? `${c.previous_version} → ${c.version ?? '?'}`
+                                                    : c.version}
+                                            </span>
+                                        </p>
+                                        <p
+                                            className="hidden truncate text-xs text-muted-foreground sm:block"
+                                            title={c.path ?? undefined}
+                                        >
+                                            {c.path ?? ''}
+                                        </p>
+                                        <p className="truncate text-xs text-muted-foreground sm:hidden">
+                                            {c.computer?.hostname} ·{' '}
+                                            {timeAgo(c.occurred_at)}
+                                        </p>
+                                    </div>
+                                    {c.computer && (
+                                        <Link
+                                            href={computerShow(c.computer.id)}
+                                            className="hidden text-sm whitespace-nowrap hover:underline sm:block"
+                                        >
+                                            {c.computer.hostname}
+                                        </Link>
+                                    )}
+                                    <span className="tabular hidden w-24 text-right text-xs whitespace-nowrap text-muted-foreground sm:block">
+                                        {timeAgo(c.occurred_at)}
+                                    </span>
+                                </li>
+                            ))}
+                        </ul>
+                    </Section>
                 </div>
             )}
         </>

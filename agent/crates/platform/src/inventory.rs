@@ -1,4 +1,4 @@
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
 pub struct InstalledApp {
     pub name: String,
     pub version: Option<String>,
@@ -25,6 +25,12 @@ fn scan() -> Vec<InstalledApp> {
     ];
     if let Ok(users) = std::fs::read_dir("/Users") {
         roots.extend(users.flatten().map(|u| u.path().join("Applications")));
+    }
+    // Debug builds only: scan a test folder too, so E2E can install an app without root.
+    if cfg!(debug_assertions)
+        && let Some(extra) = std::env::var_os("GATEKIN_APPS_DIR")
+    {
+        roots.push(PathBuf::from(extra));
     }
 
     roots
