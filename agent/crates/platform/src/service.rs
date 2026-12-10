@@ -99,10 +99,22 @@ mod imp {
             repairs.push("launch daemon definition was missing or modified");
         }
         let target = format!("system/{}", spec.name);
-        if !launchctl(&["print", &target]) {
-            launchctl(&["enable", &target]);
-            launchctl(&["bootstrap", "system", &path.to_string_lossy()]);
-            repairs.push("service was unloaded");
+        match Command::new("/bin/launchctl")
+            .args(["print", &target])
+            .output()
+        {
+            Ok(out) if out.status.success() => {
+                // Loaded but killed: start it now instead of waiting out launchd's throttle.
+                if !String::from_utf8_lossy(&out.stdout).contains("state = running") {
+                    launchctl(&["kickstart", &target]);
+                    repairs.push("service was not running");
+                }
+            }
+            _ => {
+                launchctl(&["enable", &target]);
+                launchctl(&["bootstrap", "system", &path.to_string_lossy()]);
+                repairs.push("service was unloaded");
+            }
         }
         Ok(if repairs.is_empty() {
             Health::Healthy

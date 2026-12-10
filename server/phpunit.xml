@@ -19,6 +19,7 @@
     </source>
     <php>
         <env name="APP_ENV" value="testing"/>
+        <env name="GATEKIN_REQUIRE_2FA" value="false"/>
         <env name="GATEKIN_SIGNING_KEY" value="e0FXdTgi1yiiZTRE1dQOU+QIu6h2peL9eNGymqWt7YDBlgpJvUO48jyyzbZKROk85MeHsRs5gLQ931y5c7loow=="/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>

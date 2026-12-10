@@ -13,7 +13,10 @@ This page is honest about what an unsigned, user-mode agent can and cannot guara
 | Malware running as user | Execute payloads | Blocked at execution if unknown. |
 | Malware running as root / SYSTEM | Disable the agent | Out of scope for a user-mode agent. Detection only. |
 | Network attacker | Forge policies or approvals | Policies are Ed25519-signed, agent requests are HMAC-signed, TLS everywhere. |
-| Stolen dashboard password | Approve malware | TOTP or passkey required, every approval is audited. |
+| Stolen dashboard password | Approve malware | Every cockpit user must turn on TOTP or add a passkey before reaching anything but Security (`GATEKIN_REQUIRE_2FA`, on by default). Every approval is audited. |
+| Worker with the agent's data folder | Forge an unlock or uninstall | Break-glass responses and uninstall codes are HMACs of the device secret, which only root and the server hold. A response is tied to one challenge and expires. |
+| Attacker who controls the cockpit host | Push a malicious agent update | Releases are verified against an Ed25519 key built into the agent. The server only holds the public half, so it cannot sign a release. |
+| User who edits DNS or the hosts file | Reach a blocked site | The agent puts the hosts section and system DNS back every sync and reports it as tamper. |
 
 ## Why there is no kernel enforcement
 
@@ -32,8 +35,16 @@ The hardening report flags every computer where the logged-in user is still an a
 
 ## Residual risks
 
-- Processes that exit within the first scan interval on macOS (about 100 ms) can escape blocking, but are still recorded via the audit pipe when available.
+- Processes that exit within the first scan interval on macOS (about 100 ms) can escape blocking and are not recorded.
 - Antivirus products may flag an unsigned agent that terminates processes.
-  The install guide covers adding Gatekin to the antivirus exclusion list and submitting the binary for analysis.
+  Add the Gatekin install folder to the antivirus exclusion list, and submit the binary to the vendor for analysis if it is quarantined.
+- Web blocking works at DNS level.
+  A VPN with its own DNS, a browser with DNS-over-HTTPS forced on by the user, or typing an IP address gets around it.
+  Browser DoH is turned off by machine policy for Chrome, Edge and Firefox; other browsers are not covered.
+- The DNS resolver answers over UDP only.
+  Lookups that fall back to TCP fail rather than bypass the block.
+- On Windows, USB storage control is all-or-nothing: the device allowlist cannot exempt a single stick.
+- Stopping the agent and the watchdog together within one 2 s window, as an administrator, leaves the computer unprotected until the next boot.
+  The server raises an offline alert when heartbeats stop.
 - Gatekeeper warns about unsigned downloads opened from Finder.
   The supported install path is the terminal one-liner, which does not set the quarantine attribute.

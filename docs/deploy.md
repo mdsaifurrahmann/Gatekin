@@ -41,6 +41,7 @@ Edit that file on the server and set at least:
 - `APP_URL` to the cockpit address, such as `https://gatekin.example.com`
 - `DB_CONNECTION=mysql` and the `DB_HOST`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` from step 2
 - `MAIL_*` for approval and alert emails
+- `APP_ENV=production`, `APP_DEBUG=false` and `SESSION_SECURE_COOKIE=true`
 - `GATEKIN_AGENT_DOWNLOAD_URL` if the agent binaries are not on a public GitHub release (see below)
 
 Run the deploy command again.

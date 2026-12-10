@@ -179,7 +179,16 @@ pub fn watch(peer: ServiceSpec, data_dir: &Path, stop: &AtomicBool) {
             match ensure(&peer) {
                 Ok(Health::Repaired(detail)) => {
                     tracing::warn!(peer = peer.name, %detail, "repaired");
-                    if let Ok(outbox) = &outbox {
+                    // A restart into a new version is expected, not tampering.
+                    let updating = outbox.as_ref().is_ok_and(|o| {
+                        o.get_state("update_expect")
+                            .ok()
+                            .flatten()
+                            .is_some_and(|v| !v.is_empty())
+                    });
+                    if let Ok(outbox) = &outbox
+                        && !updating
+                    {
                         tamper(outbox, peer.name, &detail);
                     }
                 }
@@ -188,11 +197,12 @@ pub fn watch(peer: ServiceSpec, data_dir: &Path, stop: &AtomicBool) {
             }
         }
         drop(outbox);
+        // Check every 2 s, waking quickly when asked to stop.
         for _ in 0..10 {
             if stop.load(Ordering::Relaxed) {
                 return;
             }
-            std::thread::sleep(Duration::from_millis(300));
+            std::thread::sleep(Duration::from_millis(200));
         }
     }
 }

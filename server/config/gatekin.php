@@ -5,6 +5,8 @@ return [
     // Public half of the agent release key; the private half stays where releases are built.
     'release_public_key' => env('GATEKIN_RELEASE_PUBLIC_KEY'),
     'release_signing_key' => env('GATEKIN_RELEASE_SIGNING_KEY'),
+    // Every cockpit user must use TOTP or a passkey before reaching anything but Security.
+    'require_two_factor' => (bool) env('GATEKIN_REQUIRE_2FA', true),
     'poll_interval' => (int) env('GATEKIN_POLL_INTERVAL', 60),
     'fast_poll_interval' => (int) env('GATEKIN_FAST_POLL_INTERVAL', 5),
     'fast_poll_minutes' => (int) env('GATEKIN_FAST_POLL_MINUTES', 10),

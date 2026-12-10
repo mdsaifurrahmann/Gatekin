@@ -1,7 +1,9 @@
 <?php
 
+use App\Http\Middleware\AuthenticateAgent;
 use App\Models\Computer;
 use App\Support\AgentSignature;
+use Illuminate\Support\Facades\RateLimiter;
 
 beforeEach(fn () => $this->computer = Computer::factory()->create());
 
@@ -38,4 +40,19 @@ it('rejects unknown and deleted devices', function () {
 
 it('rejects requests without signature headers', function () {
     $this->postJson(route('agent.sync'))->assertUnauthorized()->assertJson(['error' => 'missing_signature']);
+});
+
+it('slows down an IP after repeated bad signatures without touching good agents', function () {
+    $computer = Computer::factory()->create();
+
+    foreach (range(1, AuthenticateAgent::MAX_FAILURES) as $_) {
+        agentCall($computer, 'POST', route('agent.sync'), [], ['signature' => str_repeat('0', 64)])->assertUnauthorized();
+    }
+    agentCall($computer, 'POST', route('agent.sync'), [])->assertStatus(429)->assertHeader('Retry-After');
+
+    RateLimiter::clear('agent-auth-failures:127.0.0.1');
+    foreach (range(1, 5) as $_) {
+        agentCall($computer, 'POST', route('agent.sync'), ['agent_version' => '0.1.0'])->assertOk();
+    }
+    expect(RateLimiter::attempts('agent-auth-failures:127.0.0.1'))->toBe(0);
 });
