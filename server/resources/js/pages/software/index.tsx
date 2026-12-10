@@ -31,6 +31,7 @@ type Change = {
     name: string | null;
     version: string | null;
     previous_version: string | null;
+    approved?: boolean | null;
     path: string | null;
     occurred_at: string;
     computer: Pick<Computer, 'id' | 'hostname'> | null;
@@ -242,6 +243,14 @@ export default function SoftwareIndex({
                                                     ? `${c.previous_version} → ${c.version ?? '?'}`
                                                     : c.version}
                                             </span>
+                                            {c.approved === false && (
+                                                <Pill
+                                                    tone="deny"
+                                                    className="ml-2 align-middle"
+                                                >
+                                                    Not approved
+                                                </Pill>
+                                            )}
                                         </p>
                                         <p
                                             className="hidden truncate text-xs text-muted-foreground sm:block"

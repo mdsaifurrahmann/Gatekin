@@ -121,7 +121,8 @@ step "Approved program runs"
 runs_now() {
     "$APPS/crack-game" &
     local pid=$!
-    sleep 1
+    # The monitor polls and hashes new binaries, so allow a few seconds under load.
+    sleep 3
     if kill -0 "$pid" 2>/dev/null; then kill "$pid"; wait "$pid" 2>/dev/null || true; return 0; fi
     wait "$pid" 2>/dev/null || true
     return 1
@@ -137,7 +138,8 @@ cp "$APPS/crack-game" "$WORK/offline-tool" && printf 'x' >>"$WORK/offline-tool" 
 runs() {
     "$1" 2>/dev/null &
     local pid=$!
-    sleep 1
+    # The monitor polls and hashes new binaries, so allow a few seconds under load.
+    sleep 3
     if kill -0 "$pid" 2>/dev/null; then kill "$pid"; wait "$pid" 2>/dev/null || true; return 0; fi
     wait "$pid" 2>/dev/null || true
     return 1
@@ -170,12 +172,15 @@ pass "release verified with the embedded key and staged"
 
 step "Install watcher records installs, updates and removals"
 fake_app() {
-    mkdir -p "$GATEKIN_APPS_DIR/E2E Notes.app/Contents"
-    printf '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>CFBundleName</key><string>E2E Notes</string><key>CFBundleShortVersionString</key><string>%s</string><key>CFBundleIdentifier</key><string>test.gatekin.notes</string></dict></plist>\n' "$1" >"$GATEKIN_APPS_DIR/E2E Notes.app/Contents/Info.plist"
+    mkdir -p "$GATEKIN_APPS_DIR/E2E Notes.app/Contents/MacOS"
+    printf '#!/bin/sh\necho %s\n' "$1" >"$GATEKIN_APPS_DIR/E2E Notes.app/Contents/MacOS/notes"
+    chmod +x "$GATEKIN_APPS_DIR/E2E Notes.app/Contents/MacOS/notes"
+    printf '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>CFBundleExecutable</key><string>notes</string><key>CFBundleName</key><string>E2E Notes</string><key>CFBundleShortVersionString</key><string>%s</string><key>CFBundleIdentifier</key><string>test.gatekin.notes</string></dict></plist>\n' "$1" >"$GATEKIN_APPS_DIR/E2E Notes.app/Contents/Info.plist"
 }
 install_reported() { [ "$(sql "select count(*) from events where type = '$1' and json_extract(data, '$.name') = 'E2E Notes'")" = 1 ]; }
 fake_app 1.0
 eventually 60 install_reported install.detected || fail "install was not reported"
+[ "$(sql "select json_extract(data, '$.approved') from events where type = 'install.detected' and json_extract(data, '$.name') = 'E2E Notes'")" = "0" ] || fail "unapproved install was not flagged"
 fake_app 2.0
 eventually 60 install_reported install.updated || fail "update was not reported"
 rm -rf "$GATEKIN_APPS_DIR/E2E Notes.app"
@@ -202,8 +207,12 @@ if [ "$(uname)" = "Darwin" ]; then
     trap 'detach_stick; cleanup' EXIT
     attach_stick() { diskutil image attach --mountOptions nobrowse "$STICK" >/dev/null 2>&1 || hdiutil attach -quiet -nobrowse "$STICK"; }
     mounted() { mount | grep -q '/Volumes/GKE2E'; }
+    # Wait until the agent reports the new policy, so the stick is never attached under the old one.
+    ME="$(agent_status | awk '/Device/{print $2}')"
+    BEFORE="$(sql "select policy_hash from computers where uuid = '$ME'")"
     sql_exec "update groups set storage_mode = 'block'"
-    sleep 5
+    policy_moved() { [ "$(sql "select policy_hash from computers where uuid = '$ME'")" != "$BEFORE" ]; }
+    eventually 40 policy_moved || fail "agent did not pick up the block policy"
     attach_stick
     unmounted() { ! mounted; }
     eventually 20 unmounted || { detach_stick; fail "blocked stick stayed mounted"; }

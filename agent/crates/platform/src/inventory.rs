@@ -66,6 +66,23 @@ fn read_bundle(app: &std::path::Path) -> Option<InstalledApp> {
     })
 }
 
+/// The main executable inside a macOS .app bundle.
+#[cfg(target_os = "macos")]
+pub fn bundle_executable(app: &std::path::Path) -> Option<std::path::PathBuf> {
+    let info = plist::Value::from_file(app.join("Contents/Info.plist")).ok()?;
+    let name = info
+        .as_dictionary()?
+        .get("CFBundleExecutable")?
+        .as_string()?;
+    let exe = app.join("Contents/MacOS").join(name);
+    exe.is_file().then_some(exe)
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn bundle_executable(_app: &std::path::Path) -> Option<std::path::PathBuf> {
+    None
+}
+
 #[cfg(windows)]
 fn scan() -> Vec<InstalledApp> {
     use winreg::RegKey;

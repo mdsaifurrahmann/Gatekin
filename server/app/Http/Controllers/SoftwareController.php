@@ -56,6 +56,7 @@ class SoftwareController extends Controller
                     'name' => $e->data['name'] ?? null,
                     'version' => $e->data['version'] ?? null,
                     'previous_version' => $e->data['previous_version'] ?? null,
+                    'approved' => $e->data['approved'] ?? null,
                     'path' => $e->path,
                     'occurred_at' => $e->occurred_at->toIso8601String(),
                     'computer' => ['id' => $e->computer->id, 'hostname' => $e->computer->hostname],

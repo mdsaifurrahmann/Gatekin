@@ -12,7 +12,7 @@ mod web;
 
 pub use hardening::{Hardening, hardening};
 pub use installer::{installer_package, is_installer};
-pub use inventory::{InstalledApp, installed_software};
+pub use inventory::{InstalledApp, bundle_executable, installed_software};
 pub use notify::{BlockNotice, notify, prompt_block};
 pub use process::{ProcessInfo, kill, list_processes, resume, suspend};
 pub use signature::{Signature, read_signature};

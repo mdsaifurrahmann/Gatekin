@@ -80,6 +80,47 @@ impl InstallWatcher {
         }
     }
 
+    /// Mark an installed app whose main executable the current policy would
+    /// block. The bundle stays in place: execution is already stopped by the
+    /// allowlist, and the user needs it there to request approval.
+    fn flag_unapproved(&self, event: &mut AgentEvent) {
+        let Some(exe) = event
+            .path
+            .as_deref()
+            .and_then(|p| gatekin_platform::bundle_executable(std::path::Path::new(p)))
+        else {
+            return;
+        };
+        let Ok(sha256) = gatekin_core::sha256_file(&exe) else {
+            return;
+        };
+        let signature = gatekin_platform::read_signature(&exe, true);
+        let identity = gatekin_core::Identity {
+            path: exe.clone(),
+            sha256: sha256.clone(),
+            publisher: signature.authority,
+            team_id: signature.team_id,
+        };
+        let verdict = gatekin_core::evaluate(
+            &self.shared.active().policy,
+            &identity,
+            jiff::Timestamp::now(),
+        );
+        let approved = verdict.rule_id.is_some() && !verdict.would_block;
+        if !approved {
+            event.severity = "warning".into();
+        }
+        event.sha256 = Some(sha256);
+        event.publisher = event.publisher.take().or(identity.publisher);
+        if let Some(serde_json::Value::Object(data)) = event.data.as_mut() {
+            data.insert("approved".into(), approved.into());
+            data.insert(
+                "executable".into(),
+                exe.to_string_lossy().into_owned().into(),
+            );
+        }
+    }
+
     fn tick(&mut self) {
         let current = snapshot(gatekin_platform::installed_software());
         let previous = match self.last.take() {
@@ -94,7 +135,12 @@ impl InstallWatcher {
                 .and_then(|json| serde_json::from_str::<Snapshot>(&json).ok()),
         };
         if let Some(previous) = &previous {
-            let events = diff(previous, &current);
+            let mut events = diff(previous, &current);
+            for event in &mut events {
+                if event.kind != "install.removed" {
+                    self.flag_unapproved(event);
+                }
+            }
             for event in &events {
                 self.shared.record(event);
             }
