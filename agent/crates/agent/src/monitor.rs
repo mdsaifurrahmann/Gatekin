@@ -1,4 +1,5 @@
 use gatekin_client::{AgentEvent, PendingRequest};
+use gatekin_core::ringfence::Ringfence;
 use gatekin_core::{Action, Identity, Mode, Verdict, evaluate, sha256_file};
 use gatekin_platform::{BlockNotice, ProcessInfo};
 use std::collections::HashMap;
@@ -24,12 +25,15 @@ pub struct Monitor {
     options: MonitorOptions,
     me: Option<PathBuf>,
     uid: Option<u32>,
-    seen: HashMap<u32, u64>,
+    /// pid -> (start time, executable). The path is part of the key because a
+    /// forked child shows its parent's executable until it calls exec.
+    seen: HashMap<u32, (u64, PathBuf)>,
     identities: HashMap<FileKey, Identity>,
     policy_hash: Option<String>,
     reported: HashMap<(String, &'static str), Instant>,
     prompting: Arc<std::sync::Mutex<HashMap<String, Instant>>>,
     installers: HashMap<u32, (u64, Instant)>,
+    fence: Option<(Option<String>, Ringfence)>,
 }
 
 const BLOCK_REPORT_EVERY: Duration = Duration::from_secs(60);
@@ -70,6 +74,7 @@ impl Monitor {
             reported: HashMap::new(),
             prompting: Arc::default(),
             installers: HashMap::new(),
+            fence: None,
         }
     }
 
@@ -86,10 +91,20 @@ impl Monitor {
 
     pub fn tick(&mut self) {
         let processes = gatekin_platform::list_processes();
+        let paths: HashMap<u32, &Path> = processes
+            .iter()
+            .map(|p| (p.pid, p.path.as_path()))
+            .collect();
         let mut current = HashMap::with_capacity(processes.len());
         for process in &processes {
-            current.insert(process.pid, process.start);
-            if self.seen.get(&process.pid) != Some(&process.start) {
+            let key = (process.start, process.path.clone());
+            let new = self.seen.get(&process.pid) != Some(&key);
+            current.insert(process.pid, key);
+            if new {
+                // Ringfencing runs first: script hosts are OS-trusted and skipped below.
+                if self.ringfence(process, &paths) {
+                    continue;
+                }
                 if gatekin_platform::is_installer(&process.path) && self.owns(process) {
                     self.installers
                         .insert(process.pid, (process.start, Instant::now()));
@@ -99,6 +114,73 @@ impl Monitor {
         }
         self.seen = current;
         self.watch_installers(&processes);
+    }
+
+    /// Kill (or, outside secure mode, report) a child that a ringfence rule
+    /// forbids its parent to launch. Returns true when the child was killed.
+    fn ringfence(&mut self, process: &ProcessInfo, paths: &HashMap<u32, &Path>) -> bool {
+        let mode = {
+            let active = self.shared.active();
+            if active.policy.ringfence.is_empty() {
+                return false;
+            }
+            if self.fence.as_ref().is_none_or(|(h, _)| *h != active.hash) {
+                self.fence = Some((
+                    active.hash.clone(),
+                    Ringfence::new(&active.policy.ringfence),
+                ));
+            }
+            active.policy.mode
+        };
+        let Some(parent) = paths.get(&process.ppid).copied() else {
+            return false;
+        };
+        if self.shared.released()
+            || !self.owns(process)
+            || self
+                .options
+                .only_under
+                .as_ref()
+                .is_some_and(|root| !parent.starts_with(root))
+        {
+            return false;
+        }
+        let Some((rule_id, rule_name)) = self
+            .fence
+            .as_ref()
+            .and_then(|(_, fence)| fence.violation(parent, &process.path))
+            .map(|(id, name)| (id, name.to_string()))
+        else {
+            return false;
+        };
+        let unlocked = self.shared.unlocked_until().is_some();
+        let kill = mode == Mode::Secure && !unlocked;
+        if kill {
+            gatekin_platform::kill(process.pid);
+        }
+        let child = process.path.to_string_lossy().into_owned();
+        let parent = parent.to_string_lossy().into_owned();
+        if self.should_report(
+            &format!("{parent}\n{child}"),
+            "ringfence",
+            Some(BLOCK_REPORT_EVERY),
+        ) {
+            let mut event = AgentEvent::new("ringfence");
+            event.action = Some(if kill { "blocked" } else { "allowed" }.into());
+            event.severity = "warning".into();
+            event.username = self.username(process);
+            event.path = Some(child);
+            event.data = Some(serde_json::json!({
+                "pid": process.pid,
+                "parent": parent,
+                "rule_id": rule_id,
+                "rule": rule_name,
+                "would_block": !kill,
+            }));
+            self.shared.record(&event);
+            self.shared.wake();
+        }
+        kill
     }
 
     fn owns(&self, process: &ProcessInfo) -> bool {

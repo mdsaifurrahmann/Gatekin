@@ -4,6 +4,7 @@ pub mod engine;
 pub mod identity;
 pub mod policy;
 pub mod release;
+pub mod ringfence;
 
 pub use bundle::{BundleError, SignedBundle};
 pub use engine::{Action, Verdict, evaluate};

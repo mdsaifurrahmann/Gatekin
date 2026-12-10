@@ -4,6 +4,7 @@ import {
     BookOpen,
     FolderGit2,
     Gauge,
+    Fence,
     Globe,
     Inbox,
     Laptop,
@@ -35,6 +36,7 @@ import { index as computersIndex } from '@/routes/computers';
 import { index as groupsIndex } from '@/routes/groups';
 import { index as hardeningIndex } from '@/routes/hardening';
 import { index as releasesIndex } from '@/routes/releases';
+import { index as ringfenceIndex } from '@/routes/ringfence';
 import { index as storageIndex } from '@/routes/storage';
 import { index as webIndex } from '@/routes/web';
 import { index as policiesIndex } from '@/routes/policies';
@@ -79,6 +81,7 @@ export function AppSidebar() {
             icon: AppWindow,
         },
         { title: 'Policies', href: policiesIndex(), icon: ListChecks },
+        { title: 'Ringfencing', href: ringfenceIndex(), icon: Fence },
         { title: 'Storage', href: storageIndex(), icon: Usb },
         { title: 'Web', href: webIndex(), icon: Globe },
         { title: 'Agent releases', href: releasesIndex(), icon: PackageCheck },

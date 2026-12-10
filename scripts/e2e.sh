@@ -191,6 +191,25 @@ rm -rf "$GATEKIN_APPS_DIR/E2E Notes.app"
 eventually 60 install_reported install.removed || fail "removal was not reported"
 pass "install, update to 2.0 and removal of E2E Notes all reported"
 
+step "Ringfence stops an approved app from starting a child"
+# An approved launcher that runs sleep as a child and reports how it ended.
+printf '#include <unistd.h>\n#include <sys/wait.h>\nint main(void) { pid_t p = fork(); if (p == 0) { execl("/bin/sleep", "sleep", "3", (char *)0); _exit(1); } int s = 0; waitpid(p, &s, 0); return WIFSIGNALED(s) ? 9 : 0; }\n' >"$WORK/launcher.c"
+cc -o "$APPS/launcher" "$WORK/launcher.c"
+LAUNCHER_HASH="$(shasum -a 256 "$APPS/launcher" | awk '{print $1}')"
+sql_exec "insert into policies (name, scope, matcher, value, effect, priority, created_at, updated_at) values ('E2E launcher', 'global', 'sha256', '$LAUNCHER_HASH', 'allow', 100, datetime('now'), datetime('now'))"
+sql_exec "insert into ringfence_rules (name, parents, children, enabled, created_at, updated_at) values ('E2E fence', '[\"launcher\"]', '[\"sleep\"]', 1, datetime('now'), datetime('now'))"
+fence_works() {
+    set +e
+    "$APPS/launcher"
+    local code=$?
+    set -e
+    [ "$code" -eq 9 ]
+}
+eventually 30 fence_works || fail "the fenced child was not stopped"
+fence_reported() { [ "$(sql "select count(*) from events where type = 'ringfence' and action = 'blocked' and path like '%sleep'")" -ge 1 ]; }
+eventually 20 fence_reported || fail "ringfence block was not reported"
+pass "approved launcher could not start sleep, and the block was reported"
+
 step "Web control blocks a category through the hosts file"
 sql_exec "insert into web_categories (group_id, category, created_at, updated_at) values (null, 'social', datetime('now'), datetime('now'))"
 hosts_blocked() { grep -q '^0.0.0.0 facebook.com$' "$GATEKIN_HOSTS_FILE"; }

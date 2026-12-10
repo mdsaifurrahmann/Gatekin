@@ -63,6 +63,8 @@ pub struct Policy {
     pub web: WebPolicy,
     #[serde(default)]
     pub storage: StoragePolicy,
+    #[serde(default)]
+    pub ringfence: Vec<crate::ringfence::RingfenceRule>,
 }
 
 /// What happens when a removable storage device is connected.
@@ -130,6 +132,7 @@ impl Policy {
             rules: Vec::new(),
             web: WebPolicy::default(),
             storage: StoragePolicy::default(),
+            ringfence: Vec::new(),
         }
     }
 }

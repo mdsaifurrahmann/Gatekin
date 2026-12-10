@@ -136,6 +136,7 @@ mod tests {
             rules,
             web: Default::default(),
             storage: Default::default(),
+            ringfence: Vec::new(),
         }
     }
 

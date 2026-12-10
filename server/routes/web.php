@@ -14,6 +14,7 @@ use App\Http\Controllers\PolicyController;
 use App\Http\Controllers\PresetController;
 use App\Http\Controllers\ReleaseController;
 use App\Http\Controllers\RequestController;
+use App\Http\Controllers\RingfenceController;
 use App\Http\Controllers\SoftwareController;
 use App\Http\Controllers\StorageController;
 use App\Http\Controllers\WebController;
@@ -54,6 +55,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('releases', [ReleaseController::class, 'index'])->name('releases.index');
     Route::patch('releases/{release}', [ReleaseController::class, 'update'])->name('releases.update');
 
+    Route::get('ringfence', [RingfenceController::class, 'index'])->name('ringfence.index');
+    Route::post('ringfence', [RingfenceController::class, 'store'])->name('ringfence.store');
+    Route::put('ringfence/{rule}', [RingfenceController::class, 'update'])->name('ringfence.update');
+    Route::delete('ringfence/{rule}', [RingfenceController::class, 'destroy'])->name('ringfence.destroy');
     Route::get('web', [WebController::class, 'index'])->name('web.index');
     Route::put('web/categories/{category}', [WebController::class, 'category'])->name('web.categories.update');
     Route::post('web/rules', [WebController::class, 'store'])->name('web.rules.store');
