@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\ProtectionMode;
+use App\Enums\StorageMode;
 use Carbon\CarbonImmutable;
 use Database\Factories\GroupFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -17,18 +18,23 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property ProtectionMode $mode
  * @property CarbonImmutable|null $learning_until
  * @property bool $auto_approve_catalog
+ * @property StorageMode $storage_mode
  */
-#[Fillable(['name', 'description', 'mode', 'learning_until', 'auto_approve_catalog'])]
+#[Fillable(['name', 'description', 'mode', 'learning_until', 'auto_approve_catalog', 'storage_mode'])]
 class Group extends Model
 {
     /** @use HasFactory<GroupFactory> */
     use HasFactory;
+
+    /** @var array<string, mixed> */
+    protected $attributes = ['storage_mode' => 'allow'];
 
     protected function casts(): array
     {
         return [
             'auto_approve_catalog' => 'boolean',
             'mode' => ProtectionMode::class,
+            'storage_mode' => StorageMode::class,
             'learning_until' => 'datetime',
         ];
     }

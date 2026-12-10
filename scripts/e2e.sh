@@ -79,6 +79,8 @@ step "Run agent (user mode, scoped to the test folder)"
 # Debug builds manage this scratch file instead of /etc/hosts.
 export GATEKIN_HOSTS_FILE="$WORK/hosts"
 printf '127.0.0.1\tlocalhost\n::1\tlocalhost\n' >"$GATEKIN_HOSTS_FILE"
+# Debug builds treat disk images named GKE2E* as USB sticks.
+export GATEKIN_STORAGE_TEST_IMAGES=GKE2E
 "$AGENT" run --data-dir "$DATA" --user-mode --only-under "$APPS" --no-prompt --scan-ms 50 >"$WORK/agent.log" 2>&1 &
 PIDS+=($!)
 disown
@@ -137,6 +139,40 @@ eventually 20 restored_reported || fail "hosts restore was not reported"
 pass "hand edit was reverted and reported as tamper"
 
 if [ "$(uname)" = "Darwin" ]; then
+    step "USB storage: block, approve, read-only"
+    STICK="$WORK/stick.dmg"
+    hdiutil create -quiet -size 8m -fs HFS+ -volname GKE2E "$STICK"
+    detach_stick() { hdiutil detach -quiet -force "$(hdiutil info | awk '/GKE2E/{print prev} {prev=$1}' | head -1)" 2>/dev/null || true; }
+    trap 'detach_stick; cleanup' EXIT
+    attach_stick() { diskutil image attach --mountOptions nobrowse "$STICK" >/dev/null 2>&1 || hdiutil attach -quiet -nobrowse "$STICK"; }
+    mounted() { mount | grep -q '/Volumes/GKE2E'; }
+    sql_exec "update groups set storage_mode = 'block'"
+    sleep 5
+    attach_stick
+    unmounted() { ! mounted; }
+    eventually 20 unmounted || { detach_stick; fail "blocked stick stayed mounted"; }
+    stick_reported() { [ "$(sql "select count(*) from events where type = 'storage.connected' and action = 'blocked'")" -ge 1 ]; }
+    eventually 20 stick_reported || { detach_stick; fail "blocked stick was not reported"; }
+    pass "stick was unmounted and reported"
+    DEVICE="$(sql "select json_extract(data, '$.device_id') from events where type = 'storage.connected' limit 1")"
+    sql_exec "insert into storage_devices (group_id, device_id, name, created_at, updated_at) values (null, '$DEVICE', 'GKE2E', datetime('now'), datetime('now'))"
+    detach_stick
+    sleep 5
+    attach_stick
+    sleep 6
+    mounted || { detach_stick; fail "approved stick was unmounted"; }
+    pass "approved stick stays mounted"
+    detach_stick
+    sql_exec "delete from storage_devices"
+    sql_exec "update groups set storage_mode = 'read_only'"
+    sleep 5
+    attach_stick
+    read_only() { mount | grep '/Volumes/GKE2E' | grep -q 'read-only'; }
+    eventually 20 read_only || { detach_stick; fail "stick was not remounted read-only"; }
+    pass "stick remounted read-only"
+    detach_stick
+    sql_exec "update groups set storage_mode = 'allow'"
+
     step "Inventory"
     inventory() { [ "$(sql "SELECT COUNT(*) FROM software WHERE name = 'Safari'")" -ge 1 ]; }
     eventually 20 inventory || fail "installed apps did not reach the server"

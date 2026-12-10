@@ -12,6 +12,7 @@ use crate::guard::{agent_spec, watch, watchdog_spec};
 use crate::monitor::{Monitor, MonitorOptions};
 use crate::paths::{AGENT_SERVICE, WATCHDOG_SERVICE, install_dir, installed_binary};
 use crate::state::{Shared, load_cached_policy, load_config, outbox_path};
+use crate::storage::StorageGuard;
 use crate::sync::Syncer;
 
 fn harden(dir: &Path) -> Result<()> {
@@ -140,6 +141,12 @@ pub fn run(data_dir: PathBuf, args: RunArgs, stop: Option<Receiver<()>>) -> Resu
     let monitor = std::thread::Builder::new()
         .name("monitor".into())
         .spawn(move || monitor.run(&monitor_stop))?;
+
+    let storage_stop = Arc::clone(&stop);
+    let storage = StorageGuard::new(Arc::clone(&shared));
+    std::thread::Builder::new()
+        .name("storage".into())
+        .spawn(move || storage.run(&storage_stop))?;
 
     if args.guard {
         let guard_stop = Arc::clone(&stop);

@@ -61,6 +61,51 @@ pub struct Policy {
     pub rules: Vec<Rule>,
     #[serde(default)]
     pub web: WebPolicy,
+    #[serde(default)]
+    pub storage: StoragePolicy,
+}
+
+/// What happens when a removable storage device is connected.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StorageMode {
+    #[default]
+    Allow,
+    ReadOnly,
+    Block,
+}
+
+impl StorageMode {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            StorageMode::Allow => "allow",
+            StorageMode::ReadOnly => "read_only",
+            StorageMode::Block => "block",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StoragePolicy {
+    #[serde(default)]
+    pub mode: StorageMode,
+    /// Device ids that are always allowed, whatever the mode.
+    #[serde(default)]
+    pub allowed: Vec<String>,
+}
+
+impl StoragePolicy {
+    pub fn decide(&self, device_id: &str) -> StorageMode {
+        if self
+            .allowed
+            .iter()
+            .any(|a| a.eq_ignore_ascii_case(device_id))
+        {
+            StorageMode::Allow
+        } else {
+            self.mode
+        }
+    }
 }
 
 /// Domains the agent blocks through the managed section of the hosts file.
@@ -84,6 +129,30 @@ impl Policy {
             mode: Mode::Learning,
             rules: Vec::new(),
             web: WebPolicy::default(),
+            storage: StoragePolicy::default(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn allowed_devices_skip_the_storage_mode() {
+        let policy = StoragePolicy {
+            mode: StorageMode::Block,
+            allowed: vec!["ABC-1".into()],
+        };
+        assert_eq!(policy.decide("abc-1"), StorageMode::Allow);
+        assert_eq!(policy.decide("other"), StorageMode::Block);
+    }
+
+    #[test]
+    fn older_bundles_without_storage_allow_everything() {
+        let policy: Policy =
+            serde_json::from_str(r#"{"v":1,"computer":"c","mode":"secure","rules":[]}"#)
+                .expect("parses");
+        assert_eq!(policy.storage.decide("any"), StorageMode::Allow);
     }
 }

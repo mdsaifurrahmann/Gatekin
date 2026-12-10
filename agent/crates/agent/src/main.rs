@@ -3,6 +3,7 @@ mod guard;
 mod monitor;
 mod paths;
 mod state;
+mod storage;
 mod sync;
 
 use anyhow::Result;

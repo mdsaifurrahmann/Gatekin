@@ -11,6 +11,7 @@ import {
     ListChecks,
     ScrollText,
     ShieldCheck,
+    Usb,
     UsersRound,
 } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
@@ -32,6 +33,7 @@ import { index as auditIndex } from '@/routes/audit';
 import { index as computersIndex } from '@/routes/computers';
 import { index as groupsIndex } from '@/routes/groups';
 import { index as hardeningIndex } from '@/routes/hardening';
+import { index as storageIndex } from '@/routes/storage';
 import { index as webIndex } from '@/routes/web';
 import { index as policiesIndex } from '@/routes/policies';
 import { index as requestsIndex } from '@/routes/requests';
@@ -75,6 +77,7 @@ export function AppSidebar() {
             icon: AppWindow,
         },
         { title: 'Policies', href: policiesIndex(), icon: ListChecks },
+        { title: 'Storage', href: storageIndex(), icon: Usb },
         { title: 'Web', href: webIndex(), icon: Globe },
         { title: 'Audit log', href: auditIndex(), icon: ScrollText },
     ];

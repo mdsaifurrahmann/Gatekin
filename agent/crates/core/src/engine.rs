@@ -135,6 +135,7 @@ mod tests {
             mode,
             rules,
             web: Default::default(),
+            storage: Default::default(),
         }
     }
 

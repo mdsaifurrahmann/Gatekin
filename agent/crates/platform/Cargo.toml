@@ -31,6 +31,7 @@ windows-sys = { version = "0.59", features = [
 windows-service = "0.7"
 
 [dev-dependencies]
+plist = "1.10"
 tempfile.workspace = true
 
 [lints]

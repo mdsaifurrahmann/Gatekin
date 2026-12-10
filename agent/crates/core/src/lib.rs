@@ -6,4 +6,4 @@ pub mod policy;
 pub use bundle::{BundleError, SignedBundle};
 pub use engine::{Action, Verdict, evaluate};
 pub use identity::{Identity, sha256_file};
-pub use policy::{Effect, Matcher, Mode, Policy, Rule, WebPolicy};
+pub use policy::{Effect, Matcher, Mode, Policy, Rule, StorageMode, StoragePolicy, WebPolicy};

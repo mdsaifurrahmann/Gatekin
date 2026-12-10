@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Computer;
 use App\Models\Policy;
+use App\Models\StorageDevice;
 use App\Support\PolicySigner;
 use App\Support\WebControl;
 
@@ -53,6 +54,10 @@ final class PolicyBundler
             'mode' => $computer->effectiveMode()->value,
             'rules' => $rules,
             'web' => ['block' => WebControl::blocklist($computer)],
+            'storage' => [
+                'mode' => $computer->group->storage_mode->value,
+                'allowed' => StorageDevice::query()->applyingTo($computer)->orderBy('device_id')->pluck('device_id')->unique()->values()->all(),
+            ],
         ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
     }
 }

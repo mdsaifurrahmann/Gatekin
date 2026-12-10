@@ -14,6 +14,7 @@ use App\Http\Controllers\PolicyController;
 use App\Http\Controllers\PresetController;
 use App\Http\Controllers\RequestController;
 use App\Http\Controllers\SoftwareController;
+use App\Http\Controllers\StorageController;
 use App\Http\Controllers\WebController;
 use Illuminate\Support\Facades\Route;
 
@@ -41,6 +42,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('applications/{slug}', [ApplicationController::class, 'update'])->name('applications.update');
     Route::get('hardening', [HardeningController::class, 'index'])->name('hardening.index');
     Route::get('software', [SoftwareController::class, 'index'])->name('software.index');
+
+    Route::get('storage', [StorageController::class, 'index'])->name('storage.index');
+    Route::put('storage/groups/{group}', [StorageController::class, 'update'])->name('storage.groups.update');
+    Route::post('storage/devices', [StorageController::class, 'store'])->name('storage.devices.store');
+    Route::delete('storage/devices/{device}', [StorageController::class, 'destroy'])->name('storage.devices.destroy');
 
     Route::get('web', [WebController::class, 'index'])->name('web.index');
     Route::put('web/categories/{category}', [WebController::class, 'category'])->name('web.categories.update');

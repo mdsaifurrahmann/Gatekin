@@ -74,3 +74,18 @@ export const scopeLabel = {
     group: 'Its group',
     global: 'Everyone',
 } as const;
+
+export function bytes(size: number | null | undefined): string {
+    if (!size) {
+        return '';
+    }
+
+    const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+    const exp = Math.min(
+        Math.floor(Math.log(size) / Math.log(1000)),
+        units.length - 1,
+    );
+    const value = size / 1000 ** exp;
+
+    return `${value >= 10 || exp === 0 ? Math.round(value) : value.toFixed(1)} ${units[exp]}`;
+}

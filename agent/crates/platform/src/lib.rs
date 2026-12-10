@@ -5,6 +5,7 @@ mod notify;
 mod process;
 pub mod service;
 mod signature;
+mod storage;
 mod system;
 mod trusted;
 mod web;
@@ -15,6 +16,10 @@ pub use inventory::{InstalledApp, installed_software};
 pub use notify::{BlockNotice, notify, prompt_block};
 pub use process::{ProcessInfo, kill, list_processes, resume, suspend};
 pub use signature::{Signature, read_signature};
+pub use storage::{
+    StorageDevice, StorageVolume, apply_storage_policy, block_device, has_writable_volume,
+    make_read_only, removable_devices,
+};
 pub use system::{SystemInfo, console_user, current_uid, system_info, user_name};
 pub use trusted::is_os_trusted;
 pub use web::{HostsChange, apply_hosts, hosts_override, hosts_path, set_browser_doh};
