@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Enums\Role;
 use App\Models\User;
 use App\Support\PolicySigner;
 use Carbon\CarbonImmutable;
@@ -31,6 +32,7 @@ class AppServiceProvider extends ServiceProvider
     protected function configureGates(): void
     {
         Gate::define('manage', fn (User $user) => $user->role->canManage());
+        Gate::define('manage-users', fn (User $user) => $user->role === Role::Owner);
         Gate::define('approve', fn (User $user) => $user->role->canApprove());
     }
 

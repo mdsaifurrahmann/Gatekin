@@ -45,6 +45,7 @@ class HandleInertiaRequests extends Middleware
                 'can' => [
                     'manage' => (bool) $request->user()?->can('manage'),
                     'approve' => (bool) $request->user()?->can('approve'),
+                    'manageUsers' => (bool) $request->user()?->can('manage-users'),
                 ],
             ],
             'pendingRequests' => fn () => $request->user()

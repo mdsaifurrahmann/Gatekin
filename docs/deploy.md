@@ -46,7 +46,7 @@ Edit that file on the server and set at least:
 Run the deploy command again.
 This time it migrates and goes live.
 Open `/register` and create the first account, which becomes the owner.
-Sign-up closes as soon as one account exists.
+Sign-up closes as soon as one account exists; add everyone else under **Settings → Users**.
 Keep `GATEKIN_SIGNING_KEY` safe: if it changes, every agent must enroll again.
 
 ### Rolling back

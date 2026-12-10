@@ -13,7 +13,7 @@ export type User = {
 
 export type Auth = {
     user: User;
-    can: { manage: boolean; approve: boolean };
+    can: { manage: boolean; approve: boolean; manageUsers: boolean };
 };
 
 export type Passkey = {

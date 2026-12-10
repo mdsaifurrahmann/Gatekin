@@ -9,6 +9,16 @@ enum Role: string
     case Approver = 'approver';
     case Auditor = 'auditor';
 
+    public function label(): string
+    {
+        return match ($this) {
+            self::Owner => 'an owner',
+            self::Admin => 'an admin',
+            self::Approver => 'an approver',
+            self::Auditor => 'an auditor',
+        };
+    }
+
     public function canApprove(): bool
     {
         return $this !== self::Auditor;
