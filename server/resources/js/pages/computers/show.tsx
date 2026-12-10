@@ -6,6 +6,7 @@ import {
     RequestBadge,
     StatusBadge,
 } from '@/components/gk/badges';
+import { BreakGlass } from '@/components/gk/break-glass';
 import { CopyField } from '@/components/gk/copy-field';
 import { EventTable } from '@/components/gk/event-table';
 import { HardeningMark } from '@/components/gk/hardening-mark';
@@ -538,6 +539,10 @@ export default function ComputerShow({
                             </div>
                         )}
                     </Section>
+
+                    {auth.can.manage && (
+                        <BreakGlass computerId={computer.id} os={computer.os} />
+                    )}
 
                     {computer.uninstall_code && (
                         <Section title="Uninstall">

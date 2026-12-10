@@ -129,4 +129,28 @@ class ComputerController extends Controller
 
         return to_route('computers.index');
     }
+
+    public function unlock(Request $request, Computer $computer): RedirectResponse
+    {
+        $this->authorize('manage');
+
+        $data = $request->validate([
+            'challenge' => ['required', 'string', 'regex:/^\s*[A-Za-z0-9]{4}-?[A-Za-z0-9]{4}\s*$/'],
+            'minutes' => ['required', 'integer', Rule::in(Computer::UNLOCK_MINUTES)],
+            'reason' => ['required', 'string', 'max:255'],
+        ], ['challenge.regex' => 'Enter the 8-character challenge the computer shows, such as K7QF-2M9X.']);
+
+        $challenge = strtoupper(trim($data['challenge']));
+        $minutes = $request->integer('minutes');
+        $response = $computer->unlockResponse($challenge, $minutes);
+
+        AuditLog::record('computer.unlock_issued', $computer, [
+            'challenge' => $challenge,
+            'minutes' => (string) $minutes,
+            'reason' => $data['reason'],
+        ]);
+        Inertia::flash('unlock', ['code' => $response, 'minutes' => $minutes, 'challenge' => $challenge]);
+
+        return back();
+    }
 }

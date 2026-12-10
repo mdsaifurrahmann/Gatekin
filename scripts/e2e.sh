@@ -126,6 +126,32 @@ resolved() { [[ "$(agent_status)" == *"0 open requests"* ]]; }
 eventually 20 resolved || fail "agent did not record the decision"
 pass "agent recorded the decision"
 
+step "Break-glass unlock works offline"
+cp "$APPS/crack-game" "$WORK/offline-tool" && printf 'x' >>"$WORK/offline-tool" && mv "$WORK/offline-tool" "$APPS/offline-tool"
+runs() {
+    "$1" 2>/dev/null &
+    local pid=$!
+    sleep 1
+    if kill -0 "$pid" 2>/dev/null; then kill "$pid"; wait "$pid" 2>/dev/null || true; return 0; fi
+    wait "$pid" 2>/dev/null || true
+    return 1
+}
+runs "$APPS/offline-tool" 2>/dev/null && fail "unapproved tool ran before the unlock"
+CHALLENGE="$("$AGENT" unlock --data-dir "$DATA" | awk '/^Challenge:/{print $2}')"
+[ -n "$CHALLENGE" ] || fail "no challenge printed"
+DEVICE_ID="$(agent_status | awk '/^ *Device/{print $2}')"
+RESPONSE="$(php artisan tinker --execute "echo App\\Models\\Computer::where('uuid', '$DEVICE_ID')->sole()->unlockResponse('$CHALLENGE', 15);")"
+"$AGENT" unlock --data-dir "$DATA" --code "WRONG-CODE-0000" >/dev/null 2>&1 && fail "a wrong response unlocked the agent"
+"$AGENT" unlock --data-dir "$DATA" --code "$RESPONSE" | sed 's/^/  /'
+runs "$APPS/offline-tool" 2>/dev/null || fail "tool was still blocked during the unlock"
+pass "unapproved tool runs during the unlock"
+unlock_reported() { [ "$(sql "select count(*) from events where type = 'agent.unlocked'")" -ge 1 ]; }
+eventually 20 unlock_reported || fail "unlock was not reported"
+pass "unlock is in the audit log"
+"$AGENT" unlock --data-dir "$DATA" --end >/dev/null
+runs "$APPS/offline-tool" 2>/dev/null && fail "tool still ran after the unlock ended"
+pass "ending the unlock blocks again"
+
 step "Web control blocks a category through the hosts file"
 sql_exec "insert into web_categories (group_id, category, created_at, updated_at) values (null, 'social', datetime('now'), datetime('now'))"
 hosts_blocked() { grep -q '^0.0.0.0 facebook.com$' "$GATEKIN_HOSTS_FILE"; }

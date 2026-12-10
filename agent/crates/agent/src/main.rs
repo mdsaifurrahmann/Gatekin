@@ -56,6 +56,15 @@ pub enum Command {
         #[arg(long)]
         reason: Option<String>,
     },
+    #[command(
+        about = "Emergency unlock without network: prints a challenge for IT, then takes their response"
+    )]
+    Unlock {
+        #[arg(long, help = "The response code IT read back for the challenge")]
+        code: Option<String>,
+        #[arg(long, help = "End an active unlock now")]
+        end: bool,
+    },
     #[command(about = "Remove the agent using the uninstall code from the cockpit")]
     Uninstall {
         #[arg(long)]
@@ -118,6 +127,7 @@ pub fn dispatch(cli: Cli, stop: Option<Receiver<()>>) -> Result<()> {
         Command::Watchdog => commands::watchdog(&data_dir, stop),
         Command::Status => commands::status(&data_dir),
         Command::Request { path, reason } => commands::request(&data_dir, &path, reason.as_deref()),
+        Command::Unlock { code, end } => commands::unlock(&data_dir, code.as_deref(), end),
         Command::Uninstall { code } => commands::uninstall(&data_dir, &code),
     }
 }

@@ -37,6 +37,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('computers/{computer}', [ComputerController::class, 'show'])->name('computers.show');
     Route::patch('computers/{computer}', [ComputerController::class, 'update'])->name('computers.update');
     Route::delete('computers/{computer}', [ComputerController::class, 'destroy'])->name('computers.destroy');
+    Route::post('computers/{computer}/unlock', [ComputerController::class, 'unlock'])->name('computers.unlock');
 
     Route::get('applications', [ApplicationController::class, 'index'])->name('applications.index');
     Route::put('applications/{slug}', [ApplicationController::class, 'update'])->name('applications.update');

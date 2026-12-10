@@ -92,6 +92,20 @@ class Computer extends Model
         Alert::raise($type, "{$type->value}-{$this->id}", $this, "Tamper alert: {$this->hostname}", $reason);
     }
 
+    /** Unlock lengths, in minutes, the agent accepts for a break-glass response. */
+    public const UNLOCK_MINUTES = [15, 30, 60, 120, 240];
+
+    /**
+     * The response to a break-glass challenge shown by `gatekin unlock`, granting $minutes without enforcement.
+     */
+    public function unlockResponse(string $challenge, int $minutes): string
+    {
+        $normalized = strtoupper((string) preg_replace('/[^A-Za-z0-9]/', '', $challenge));
+        $hex = strtoupper(substr(hash_hmac('sha256', "gatekin-unlock\n{$normalized}\n{$minutes}", $this->secret), 0, 12));
+
+        return implode('-', str_split($hex, 4));
+    }
+
     public function uninstallCode(): string
     {
         $hex = strtoupper(substr(hash_hmac('sha256', 'gatekin-uninstall', $this->secret), 0, 12));

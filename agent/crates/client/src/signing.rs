@@ -35,18 +35,85 @@ pub fn uninstall_code(secret: &str) -> String {
 }
 
 pub fn check_uninstall_code(secret: &str, input: &str) -> bool {
-    let normalize = |s: &str| {
-        s.chars()
-            .filter(char::is_ascii_alphanumeric)
-            .collect::<String>()
-            .to_uppercase()
-    };
     !input.trim().is_empty() && normalize(input) == normalize(&uninstall_code(secret))
+}
+
+/// Unlock lengths, in minutes, that a break-glass response can grant.
+pub const UNLOCK_MINUTES: [u32; 5] = [15, 30, 60, 120, 240];
+
+const CHALLENGE_ALPHABET: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+fn normalize(input: &str) -> String {
+    input
+        .chars()
+        .filter(char::is_ascii_alphanumeric)
+        .collect::<String>()
+        .to_uppercase()
+}
+
+/// A fresh challenge such as `K7QF-2M9X` for the person at the computer to
+/// read out to IT.
+pub fn new_challenge() -> String {
+    let bytes = uuid::Uuid::new_v4().into_bytes();
+    let chars: String = bytes[..8]
+        .iter()
+        .map(|b| CHALLENGE_ALPHABET[usize::from(*b) % CHALLENGE_ALPHABET.len()] as char)
+        .collect();
+    format!("{}-{}", &chars[..4], &chars[4..])
+}
+
+/// The response IT reads back to unlock enforcement for `minutes`.
+pub fn unlock_response(secret: &str, challenge: &str, minutes: u32) -> String {
+    let mut mac = Hmac::<Sha256>::new_from_slice(secret.as_bytes())
+        .unwrap_or_else(|_| unreachable!("HMAC accepts keys of any size"));
+    mac.update(format!("gatekin-unlock\n{}\n{minutes}", normalize(challenge)).as_bytes());
+    let hex = hex::encode_upper(&mac.finalize().into_bytes()[..6]);
+    format!("{}-{}-{}", &hex[0..4], &hex[4..8], &hex[8..12])
+}
+
+/// The unlock length a response grants for this challenge, if it is valid.
+pub fn check_unlock_response(secret: &str, challenge: &str, input: &str) -> Option<u32> {
+    let given = normalize(input);
+    if given.is_empty() {
+        return None;
+    }
+    UNLOCK_MINUTES
+        .into_iter()
+        .find(|m| normalize(&unlock_response(secret, challenge, *m)) == given)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn derives_the_same_unlock_response_as_the_server() {
+        assert_eq!(unlock_response("secret", "ABCD-2345", 30), "1509-38B8-2471");
+        assert_eq!(
+            unlock_response("secret", "abcd-2345", 30),
+            unlock_response("secret", "ABCD2345", 30)
+        );
+        let code = unlock_response("secret", "ABCD-2345", 60);
+        assert_eq!(
+            check_unlock_response("secret", "ABCD-2345", &code.to_lowercase()),
+            Some(60)
+        );
+        assert_eq!(check_unlock_response("secret", "ABCD-2346", &code), None);
+        assert_eq!(check_unlock_response("other", "ABCD-2345", &code), None);
+        assert_eq!(check_unlock_response("secret", "ABCD-2345", ""), None);
+    }
+
+    #[test]
+    fn challenges_use_unambiguous_characters() {
+        let c = new_challenge();
+        assert_eq!(c.len(), 9);
+        assert!(
+            c.chars()
+                .filter(|ch| *ch != '-')
+                .all(|ch| CHALLENGE_ALPHABET.contains(&(ch as u8)))
+        );
+        assert_ne!(new_challenge(), new_challenge());
+    }
 
     #[test]
     fn derives_the_same_uninstall_code_as_the_server() {

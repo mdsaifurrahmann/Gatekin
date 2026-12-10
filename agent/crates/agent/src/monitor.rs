@@ -178,6 +178,13 @@ impl Monitor {
             self.identities.clear();
             self.policy_hash = hash;
         }
+        // A break-glass unlock turns secure mode into monitor mode until it ends.
+        let unlocked = self.shared.unlocked_until().is_some();
+        let mode = if unlocked && mode == Mode::Secure {
+            Mode::Monitor
+        } else {
+            mode
+        };
         let enforcing = mode == Mode::Secure;
         let paused = enforcing && gatekin_platform::suspend(process.pid);
 
@@ -206,7 +213,7 @@ impl Monitor {
             &identity,
             jiff::Timestamp::now(),
         );
-        if verdict.should_kill() {
+        if verdict.should_kill() && !unlocked {
             gatekin_platform::kill(process.pid);
         } else if paused {
             gatekin_platform::resume(process.pid);

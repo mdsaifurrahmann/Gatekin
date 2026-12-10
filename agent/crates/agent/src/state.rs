@@ -118,6 +118,16 @@ impl Shared {
         Ok(())
     }
 
+    /// When a break-glass unlock is active, the time it ends.
+    pub fn unlocked_until(&self) -> Option<jiff::Timestamp> {
+        self.outbox()
+            .get_state("unlocked_until")
+            .ok()
+            .flatten()
+            .and_then(|t| t.parse::<jiff::Timestamp>().ok())
+            .filter(|until| *until > jiff::Timestamp::now())
+    }
+
     pub fn released(&self) -> bool {
         self.outbox()
             .get_state("released")

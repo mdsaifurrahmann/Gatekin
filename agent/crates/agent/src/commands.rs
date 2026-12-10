@@ -218,6 +218,21 @@ pub fn status(data_dir: &Path) -> Result<()> {
     if outbox.get_state("released")?.as_deref() == Some("1") {
         row("State", "released for uninstall");
     }
+    if let Some(until) = outbox
+        .get_state("unlocked_until")?
+        .and_then(|t| t.parse::<jiff::Timestamp>().ok())
+        .filter(|t| *t > jiff::Timestamp::now())
+    {
+        row(
+            "Unlocked",
+            &format!(
+                "until {} (break-glass)",
+                until
+                    .to_zoned(jiff::tz::TimeZone::system())
+                    .strftime("%H:%M")
+            ),
+        );
+    }
     Ok(())
 }
 
@@ -260,6 +275,75 @@ pub fn request(data_dir: &Path, path: &Path, reason: Option<&str>) -> Result<()>
         reason: reason.map(str::to_string),
     })?;
     println!("Request {} is {}", decision.id, decision.status);
+    Ok(())
+}
+
+/// How long a printed challenge stays valid.
+const CHALLENGE_TTL: i64 = 30 * 60;
+
+pub fn unlock(data_dir: &Path, code: Option<&str>, end: bool) -> Result<()> {
+    let config = load_config(data_dir)?;
+    let outbox = Outbox::open(&outbox_path(data_dir))?;
+    let now = jiff::Timestamp::now();
+    let username = gatekin_platform::console_user().map(|(_, name)| name);
+
+    if end {
+        outbox.set_state("unlocked_until", "")?;
+        let mut event = AgentEvent::new("agent.relocked");
+        event.username = username;
+        outbox.push(&event)?;
+        println!("Unlock ended. Gatekin enforces the policy again.");
+        return Ok(());
+    }
+
+    let pending = outbox.get_state("unlock_challenge")?.and_then(|v| {
+        let (challenge, at) = v.split_once(' ')?;
+        let at = at.parse::<jiff::Timestamp>().ok()?;
+        (now.duration_since(at).as_secs() < CHALLENGE_TTL).then(|| challenge.to_string())
+    });
+
+    let Some(code) = code else {
+        let challenge = pending.unwrap_or_else(|| {
+            let fresh = gatekin_client::signing::new_challenge();
+            let _ = outbox.set_state("unlock_challenge", &format!("{fresh} {now}"));
+            fresh
+        });
+        println!("Challenge: {challenge}");
+        println!();
+        println!(
+            "Read this to IT. They enter it on this computer's page in the cockpit and read back a response."
+        );
+        println!("Then run: gatekin unlock --code <response>");
+        println!("The challenge is valid for 30 minutes.");
+        return Ok(());
+    };
+
+    let Some(challenge) = pending else {
+        bail!("there is no open challenge. Run `gatekin unlock` first to get one.");
+    };
+    let Some(minutes) =
+        gatekin_client::signing::check_unlock_response(&config.device_secret, &challenge, code)
+    else {
+        bail!("that response does not match the challenge {challenge}. Check it with IT.");
+    };
+    let until = now + jiff::SignedDuration::from_mins(i64::from(minutes));
+    outbox.set_state("unlocked_until", &until.to_string())?;
+    outbox.set_state("unlock_challenge", "")?;
+    let mut event = AgentEvent::new("agent.unlocked");
+    event.severity = "warning".into();
+    event.username = username;
+    event.data = Some(serde_json::json!({
+        "challenge": challenge,
+        "minutes": minutes,
+        "until": until.to_string(),
+    }));
+    outbox.push(&event)?;
+    println!(
+        "Unlocked for {minutes} minutes, until {}. Apps run without approval and are logged.",
+        until
+            .to_zoned(jiff::tz::TimeZone::system())
+            .strftime("%H:%M")
+    );
     Ok(())
 }
 
