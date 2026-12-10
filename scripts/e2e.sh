@@ -13,6 +13,7 @@ DB="$WORK/e2e.sqlite"
 PIDS=()
 
 cleanup() {
+    if [ -n "${RELEASE_FILE:-}" ]; then rm -f "$RELEASE_FILE"; fi
     for pid in "${PIDS[@]:-}"; do
         [ -n "$pid" ] || continue
         pkill -P "$pid" 2>/dev/null || true
@@ -42,7 +43,10 @@ sql() { php -r '$p = new PDO("sqlite:".$argv[1]); echo $p->query($argv[2])->fetc
 sql_exec() { php -r '$p = new PDO("sqlite:".$argv[1]); $p->exec($argv[2]);' "$DB" "$1"; }
 
 step "Build agent"
-(cd "$ROOT/agent" && cargo build --quiet)
+# A throwaway release key: the agent embeds the public half, the server signs with the private half.
+RELEASE_PAIR="$(php -r '$k = sodium_crypto_sign_keypair(); echo base64_encode(sodium_crypto_sign_secretkey($k)), " ", base64_encode(sodium_crypto_sign_publickey($k));')"
+export GATEKIN_RELEASE_SIGNING_KEY="${RELEASE_PAIR% *}" GATEKIN_RELEASE_PUBLIC_KEY="${RELEASE_PAIR#* }"
+(cd "$ROOT/agent" && GATEKIN_RELEASE_KEY="$GATEKIN_RELEASE_PUBLIC_KEY" cargo build --quiet)
 pass "built $AGENT"
 
 step "Start server"
@@ -151,6 +155,16 @@ pass "unlock is in the audit log"
 "$AGENT" unlock --data-dir "$DATA" --end >/dev/null
 runs "$APPS/offline-tool" 2>/dev/null && fail "tool still ran after the unlock ended"
 pass "ending the unlock blocks again"
+
+step "Agent downloads and verifies a signed update"
+PLATFORM="$(uname | tr '[:upper:]' '[:lower:]' | sed 's/darwin/macos/')-$(uname -m | sed 's/arm64/aarch64/')"
+php artisan gatekin:release "$AGENT" --agent-version=9.9.9 --platform="$PLATFORM" | sed 's/^/  /'
+RELEASE_FILE="$ROOT/server/storage/app/private/releases/$PLATFORM/gatekin-9.9.9"
+staged() { [ "$(sql "select count(*) from events where type = 'agent.update_staged'")" -ge 1 ]; }
+eventually 30 staged || fail "agent did not stage the update"
+[ "$(sql "select count(*) from events where type = 'agent.update_rejected'")" = "0" ] || fail "agent rejected a valid release"
+cmp -s "$AGENT" "$DATA/updates/gatekin-9.9.9" || fail "staged binary differs from the release"
+pass "release verified with the embedded key and staged"
 
 step "Web control blocks a category through the hosts file"
 sql_exec "insert into web_categories (group_id, category, created_at, updated_at) values (null, 'social', datetime('now'), datetime('now'))"

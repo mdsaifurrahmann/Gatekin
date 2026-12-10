@@ -5,6 +5,7 @@ mod paths;
 mod state;
 mod storage;
 mod sync;
+mod update;
 
 use anyhow::Result;
 use clap::{Args, Parser, Subcommand};

@@ -56,11 +56,11 @@ pub fn seal(binary: &Path, sealed: &Path) -> Result<()> {
     if let Some(dir) = sealed.parent() {
         std::fs::create_dir_all(dir)?;
     }
-    replace_with(binary, sealed).with_context(|| format!("sealing {}", sealed.display()))
+    install_file(binary, sealed).with_context(|| format!("sealing {}", sealed.display()))
 }
 
 /// Copy `source` over `target` without leaving a half-written file behind.
-fn replace_with(source: &Path, target: &Path) -> Result<()> {
+pub fn install_file(source: &Path, target: &Path) -> Result<()> {
     let staged = target.with_extension("restore");
     std::fs::copy(source, &staged)?;
     #[cfg(unix)]
@@ -83,8 +83,13 @@ fn replace_with(source: &Path, target: &Path) -> Result<()> {
 /// deleted or altered. Hashes only when the file's size or time changes.
 #[derive(Default)]
 pub struct BinaryGuard {
-    sealed_hash: Option<String>,
+    sealed: Option<((u64, SystemTime), String)>,
     seen: Option<(u64, SystemTime)>,
+}
+
+fn stamp(path: &Path) -> Result<(u64, SystemTime)> {
+    let meta = std::fs::metadata(path)?;
+    Ok((meta.len(), meta.modified()?))
 }
 
 impl BinaryGuard {
@@ -93,11 +98,14 @@ impl BinaryGuard {
         if !sealed.exists() {
             return Ok(None);
         }
-        let sealed_hash = match &self.sealed_hash {
-            Some(hash) => hash.clone(),
-            None => {
+        // The sealed copy changes on update and rollback, so re-hash it when it does.
+        let sealed_stamp = stamp(sealed)?;
+        let sealed_hash = match &self.sealed {
+            Some((at, hash)) if *at == sealed_stamp => hash.clone(),
+            _ => {
                 let hash = gatekin_core::sha256_file(sealed)?;
-                self.sealed_hash = Some(hash.clone());
+                self.sealed = Some((sealed_stamp, hash.clone()));
+                self.seen = None;
                 hash
             }
         };
@@ -115,7 +123,7 @@ impl BinaryGuard {
                 "agent binary was modified"
             }
         };
-        replace_with(sealed, target).with_context(|| format!("restoring {}", target.display()))?;
+        install_file(sealed, target).with_context(|| format!("restoring {}", target.display()))?;
         self.seen = None;
         Ok(Some(detail.into()))
     }
@@ -141,6 +149,18 @@ pub fn watch(peer: ServiceSpec, data_dir: &Path, stop: &AtomicBool) {
             .and_then(|o| o.get_state("released").ok().flatten())
             .as_deref()
             == Some("1");
+        if !released && peer.name == AGENT_SERVICE {
+            if let Ok(outbox) = &outbox {
+                match crate::update::rollback_if_unhealthy(outbox, data_dir, &installed_binary()) {
+                    Ok(Some(version)) => {
+                        tracing::error!(%version, "new agent did not check in, rolled back");
+                        crate::update::restart_peer(false);
+                    }
+                    Ok(None) => {}
+                    Err(e) => tracing::error!("could not roll back the update: {e:#}"),
+                }
+            }
+        }
         if !released {
             match binary.check(&installed_binary(), &sealed) {
                 Ok(Some(detail)) => {

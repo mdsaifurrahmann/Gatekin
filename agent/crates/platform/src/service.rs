@@ -111,6 +111,13 @@ mod imp {
         })
     }
 
+    pub fn restart(name: &str) -> Result<()> {
+        if !launchctl(&["kickstart", "-k", &format!("system/{name}")]) {
+            anyhow::bail!("launchctl could not restart {name}");
+        }
+        Ok(())
+    }
+
     pub fn remove(name: &str) -> Result<()> {
         launchctl(&["bootout", &format!("system/{name}")]);
         let path = plist_path(name);
@@ -195,6 +202,20 @@ mod imp {
         Ok(Health::Healthy)
     }
 
+    pub fn restart(name: &str) -> Result<()> {
+        sc(&["stop", name]);
+        for _ in 0..20 {
+            let stopped = sc(&["query", name])
+                .is_some_and(|q| String::from_utf8_lossy(&q.stdout).contains("STOPPED"));
+            if stopped {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(500));
+        }
+        sc(&["start", name]);
+        Ok(())
+    }
+
     pub fn remove(name: &str) -> Result<()> {
         sc(&["stop", name]);
         sc(&["delete", name]);
@@ -269,6 +290,10 @@ mod imp {
 
     pub fn ensure(_spec: &ServiceSpec) -> Result<Health> {
         Ok(Health::Healthy)
+    }
+
+    pub fn restart(_name: &str) -> Result<()> {
+        Ok(())
     }
 
     pub fn remove(_name: &str) -> Result<()> {

@@ -59,6 +59,19 @@ pub struct SyncReport {
     pub policy_hash: Option<String>,
     pub logged_in_user: Option<String>,
     pub requests: Vec<String>,
+    /// Such as `macos-aarch64`; tells the server which release to offer.
+    pub platform: Option<String>,
+}
+
+/// A newer signed agent release the server offers.
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+pub struct UpdateOffer {
+    pub version: String,
+    pub platform: String,
+    pub sha256: String,
+    pub signature: String,
+    pub size: u64,
+    pub url: String,
 }
 
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
@@ -75,6 +88,8 @@ pub struct SyncResponse {
     pub policy_hash: String,
     #[serde(default)]
     pub requests: Vec<RequestDecision>,
+    #[serde(default)]
+    pub update: Option<UpdateOffer>,
 }
 
 #[derive(Debug, Serialize)]
@@ -190,6 +205,44 @@ impl Client {
         self.post_json("api/agent/v1/requests", request)
     }
 
+    /// Download a release to `dest`, refusing anything larger than `max_bytes`.
+    pub fn download(
+        &self,
+        path: &str,
+        dest: &std::path::Path,
+        max_bytes: u64,
+    ) -> Result<u64, ApiError> {
+        let url = self.url(path.trim_start_matches('/'))?;
+        let request = self.prepare("GET", &url, &[], true)?;
+        let response = match request.call() {
+            Ok(response) => response,
+            Err(ureq::Error::Status(status, response)) => {
+                return Err(ApiError::Status {
+                    status,
+                    body: response
+                        .into_string()
+                        .unwrap_or_default()
+                        .chars()
+                        .take(500)
+                        .collect(),
+                });
+            }
+            Err(e) => return Err(ApiError::Transport(e.to_string())),
+        };
+        let mut file =
+            std::fs::File::create(dest).map_err(|e| ApiError::Transport(e.to_string()))?;
+        let copied = std::io::copy(
+            &mut std::io::Read::take(response.into_reader(), max_bytes + 1),
+            &mut file,
+        )
+        .map_err(|e| ApiError::Transport(e.to_string()))?;
+        if copied > max_bytes {
+            let _ = std::fs::remove_file(dest);
+            return Err(ApiError::Decode("release is larger than announced".into()));
+        }
+        Ok(copied)
+    }
+
     fn post_json<T: Serialize, R: DeserializeOwned>(
         &self,
         path: &str,
@@ -214,6 +267,32 @@ impl Client {
         signed: bool,
     ) -> Result<R, ApiError> {
         let body = body.unwrap_or_default();
+        let request = self.prepare(method, url, &body, signed)?;
+
+        match request.send_bytes(&body) {
+            Ok(response) => response
+                .into_json::<R>()
+                .map_err(|e| ApiError::Decode(e.to_string())),
+            Err(ureq::Error::Status(status, response)) => Err(ApiError::Status {
+                status,
+                body: response
+                    .into_string()
+                    .unwrap_or_default()
+                    .chars()
+                    .take(500)
+                    .collect(),
+            }),
+            Err(e) => Err(ApiError::Transport(e.to_string())),
+        }
+    }
+
+    fn prepare(
+        &self,
+        method: &str,
+        url: &url::Url,
+        body: &[u8],
+        signed: bool,
+    ) -> Result<ureq::Request, ApiError> {
         let mut request = self
             .http
             .request_url(method, url)
@@ -239,7 +318,7 @@ impl Client {
                 url.path(),
                 &timestamp,
                 &nonce,
-                &body,
+                body,
             );
             request = request
                 .set("X-Gatekin-Device", &config.device_id)
@@ -248,21 +327,7 @@ impl Client {
                 .set("X-Gatekin-Signature", &signature);
         }
 
-        match request.send_bytes(&body) {
-            Ok(response) => response
-                .into_json::<R>()
-                .map_err(|e| ApiError::Decode(e.to_string())),
-            Err(ureq::Error::Status(status, response)) => Err(ApiError::Status {
-                status,
-                body: response
-                    .into_string()
-                    .unwrap_or_default()
-                    .chars()
-                    .take(500)
-                    .collect(),
-            }),
-            Err(e) => Err(ApiError::Transport(e.to_string())),
-        }
+        Ok(request)
     }
 }
 

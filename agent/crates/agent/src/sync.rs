@@ -72,6 +72,7 @@ impl Syncer {
                 policy_hash: active.hash.clone(),
                 logged_in_user: gatekin_platform::console_user().map(|(_, name)| name),
                 requests: self.shared.outbox().pending_request_ids()?,
+                platform: Some(gatekin_core::release::platform()),
             }
         };
         let response = match self.client.sync(&report) {
@@ -88,6 +89,7 @@ impl Syncer {
             }
         }
         self.enforce_web();
+        self.handle_update(response.update.as_ref());
         for decision in &response.requests {
             self.shared.outbox().resolve_request(
                 &decision.id,
@@ -103,6 +105,36 @@ impl Syncer {
             tracing::warn!("inventory upload failed: {e:#}");
         }
         Ok(Duration::from_secs(response.poll_interval.clamp(2, 3600)))
+    }
+
+    /// Confirm a just-installed update, or install a newer one the server offers.
+    fn handle_update(&self, offer: Option<&gatekin_client::UpdateOffer>) {
+        match crate::update::confirm(
+            &self.shared.outbox(),
+            &self.shared.data_dir,
+            env!("CARGO_PKG_VERSION"),
+        ) {
+            Ok(true) => {
+                tracing::info!("update confirmed healthy");
+                crate::update::restart_peer(true);
+            }
+            Ok(false) => {}
+            Err(e) => tracing::error!("could not confirm the update: {e:#}"),
+        }
+        let Some(offer) = offer else { return };
+        if crate::update::RELEASE_KEY.is_none() {
+            tracing::debug!("update offered but this build has no release key");
+            return;
+        }
+        match crate::update::apply(&self.shared, &self.client, offer) {
+            Ok(crate::update::Outcome::Swapped) => {
+                // Exit non-zero so launchd or the Windows service manager starts the new binary.
+                let _ = self.flush_events();
+                std::process::exit(75);
+            }
+            Ok(_) => {}
+            Err(e) => tracing::error!("update failed: {e:#}"),
+        }
     }
 
     /// Keep the hosts file and browser DoH policies in line with the policy.

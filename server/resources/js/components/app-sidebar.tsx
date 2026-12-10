@@ -9,6 +9,7 @@ import {
     Laptop,
     LayoutGrid,
     ListChecks,
+    PackageCheck,
     ScrollText,
     ShieldCheck,
     Usb,
@@ -33,6 +34,7 @@ import { index as auditIndex } from '@/routes/audit';
 import { index as computersIndex } from '@/routes/computers';
 import { index as groupsIndex } from '@/routes/groups';
 import { index as hardeningIndex } from '@/routes/hardening';
+import { index as releasesIndex } from '@/routes/releases';
 import { index as storageIndex } from '@/routes/storage';
 import { index as webIndex } from '@/routes/web';
 import { index as policiesIndex } from '@/routes/policies';
@@ -79,6 +81,7 @@ export function AppSidebar() {
         { title: 'Policies', href: policiesIndex(), icon: ListChecks },
         { title: 'Storage', href: storageIndex(), icon: Usb },
         { title: 'Web', href: webIndex(), icon: Globe },
+        { title: 'Agent releases', href: releasesIndex(), icon: PackageCheck },
         { title: 'Audit log', href: auditIndex(), icon: ScrollText },
     ];
 

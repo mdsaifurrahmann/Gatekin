@@ -2,6 +2,7 @@ pub mod bundle;
 pub mod engine;
 pub mod identity;
 pub mod policy;
+pub mod release;
 
 pub use bundle::{BundleError, SignedBundle};
 pub use engine::{Action, Verdict, evaluate};

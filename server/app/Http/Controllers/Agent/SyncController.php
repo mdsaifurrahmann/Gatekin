@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Agent;
 use App\Enums\AlertType;
 use App\Enums\RequestStatus;
 use App\Http\Controllers\Controller;
+use App\Models\AgentRelease;
 use App\Models\ApprovalRequest;
 use App\Models\Computer;
 use App\Models\Event;
@@ -27,6 +28,7 @@ class SyncController extends Controller
             'mode' => ['nullable', 'string', 'max:16'],
             'policy_hash' => ['nullable', 'string', 'max:64'],
             'logged_in_user' => ['nullable', 'string', 'max:255'],
+            'platform' => ['nullable', 'string', 'max:32'],
             'requests' => ['array', 'max:200'],
             'requests.*' => ['uuid'],
         ]);
@@ -71,6 +73,8 @@ class SyncController extends Controller
                 'note' => $r->decision_note,
             ]);
 
+        $release = AgentRelease::updateFor($data['platform'] ?? null, $data['agent_version'] ?? null);
+
         return response()->json([
             'server_time' => now()->utc()->toIso8601ZuluString(),
             'poll_interval' => $fastPoll ? config('gatekin.fast_poll_interval') : config('gatekin.poll_interval'),
@@ -78,6 +82,14 @@ class SyncController extends Controller
             'policy_hash' => $bundle['hash'],
             'requests' => $decisions,
             'commands' => [],
+            'update' => $release === null ? null : [
+                'version' => $release->version,
+                'platform' => $release->platform,
+                'sha256' => $release->sha256,
+                'signature' => $release->signature,
+                'size' => $release->size,
+                'url' => route('agent.releases.download', $release, false),
+            ],
         ]);
     }
 }

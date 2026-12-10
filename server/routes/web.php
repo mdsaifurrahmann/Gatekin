@@ -12,6 +12,7 @@ use App\Http\Controllers\HardeningController;
 use App\Http\Controllers\InstallScriptController;
 use App\Http\Controllers\PolicyController;
 use App\Http\Controllers\PresetController;
+use App\Http\Controllers\ReleaseController;
 use App\Http\Controllers\RequestController;
 use App\Http\Controllers\SoftwareController;
 use App\Http\Controllers\StorageController;
@@ -48,6 +49,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('storage/groups/{group}', [StorageController::class, 'update'])->name('storage.groups.update');
     Route::post('storage/devices', [StorageController::class, 'store'])->name('storage.devices.store');
     Route::delete('storage/devices/{device}', [StorageController::class, 'destroy'])->name('storage.devices.destroy');
+
+    Route::get('releases', [ReleaseController::class, 'index'])->name('releases.index');
+    Route::patch('releases/{release}', [ReleaseController::class, 'update'])->name('releases.update');
 
     Route::get('web', [WebController::class, 'index'])->name('web.index');
     Route::put('web/categories/{category}', [WebController::class, 'category'])->name('web.categories.update');
