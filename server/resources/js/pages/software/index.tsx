@@ -1,17 +1,27 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Form, Head, Link, router, usePage } from '@inertiajs/react';
 import { Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import SoftwareController from '@/actions/App/Http/Controllers/SoftwareController';
 import { OsMark } from '@/components/gk/badges';
 import { EmptyState, PageHeader, Section } from '@/components/gk/page-header';
 import { Pill } from '@/components/gk/pill';
+import InputError from '@/components/input-error';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { timeAgo } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { show as computerShow } from '@/routes/computers';
 import { index as softwareIndex } from '@/routes/software';
-import type { Computer } from '@/types';
+import type { Auth, Computer } from '@/types';
 
-type App = {
+type VersionSummary = {
+    newest: string | null;
+    minimum: string | null;
+    behind: number;
+    below_minimum: number;
+};
+
+type App = VersionSummary & {
     name: string;
     publisher: string | null;
     computers: number;
@@ -21,6 +31,7 @@ type App = {
 type Install = {
     computer: Pick<Computer, 'id' | 'hostname' | 'os'>;
     version: string | null;
+    status: 'behind' | 'below_minimum' | null;
     path: string | null;
     first_seen_at: string;
 };
@@ -52,6 +63,7 @@ const changeTone: Record<Change['type'], 'allow' | 'info' | 'neutral'> = {
 type Props = {
     apps: App[];
     installs: Install[];
+    selected: VersionSummary | null;
     changes: Change[];
     filters: { search: string; name: string };
     reporting: number;
@@ -60,10 +72,12 @@ type Props = {
 export default function SoftwareIndex({
     apps,
     installs,
+    selected,
     changes,
     filters,
     reporting,
 }: Props) {
+    const { auth } = usePage<{ auth: Auth }>().props;
     const [search, setSearch] = useState(filters.search);
 
     const visit = (query: { search?: string; name?: string }) =>
@@ -162,7 +176,24 @@ export default function SoftwareIndex({
                                         <td className="px-3 py-2.5 text-muted-foreground">
                                             {a.publisher ?? '-'}
                                         </td>
-                                        <td className="tabular px-3 py-2.5 text-right text-muted-foreground">
+                                        <td className="tabular px-3 py-2.5 text-right whitespace-nowrap text-muted-foreground">
+                                            {a.below_minimum > 0 ? (
+                                                <Pill
+                                                    tone="deny"
+                                                    className="mr-2"
+                                                >
+                                                    {a.below_minimum} outdated
+                                                </Pill>
+                                            ) : (
+                                                a.behind > 0 && (
+                                                    <Pill
+                                                        tone="pending"
+                                                        className="mr-2"
+                                                    >
+                                                        {a.behind} behind
+                                                    </Pill>
+                                                )
+                                            )}
                                             {a.versions}
                                         </td>
                                         <td className="tabular px-6 py-2.5 text-right">
@@ -178,8 +209,52 @@ export default function SoftwareIndex({
                         <div className="border-t p-6 xl:border-t-0 xl:border-l">
                             <Section
                                 title={filters.name}
-                                description={`Installed on ${installs.length} ${installs.length === 1 ? 'computer' : 'computers'}`}
+                                description={`Installed on ${installs.length} ${installs.length === 1 ? 'computer' : 'computers'}${selected?.newest ? ` · newest ${selected.newest}` : ''}`}
                             >
+                                {auth.can.manage && (
+                                    <Form
+                                        key={filters.name}
+                                        {...SoftwareController.minimum.form()}
+                                        options={{ preserveScroll: true }}
+                                        className="flex flex-wrap items-start gap-2 border-b px-4 py-3"
+                                    >
+                                        {({ processing, errors }) => (
+                                            <>
+                                                <input
+                                                    type="hidden"
+                                                    name="name"
+                                                    value={filters.name}
+                                                />
+                                                <div className="min-w-40 flex-1">
+                                                    <Input
+                                                        name="min_version"
+                                                        defaultValue={
+                                                            selected?.minimum ??
+                                                            ''
+                                                        }
+                                                        placeholder="Minimum version"
+                                                        aria-label="Minimum version"
+                                                        className="font-mono"
+                                                    />
+                                                    <InputError
+                                                        className="mt-1"
+                                                        message={
+                                                            errors.min_version
+                                                        }
+                                                    />
+                                                </div>
+                                                <Button
+                                                    size="sm"
+                                                    variant="outline"
+                                                    className="h-9"
+                                                    disabled={processing}
+                                                >
+                                                    Save
+                                                </Button>
+                                            </>
+                                        )}
+                                    </Form>
+                                )}
                                 <ul className="divide-y">
                                     {installs.map((i) => (
                                         <li key={i.computer.id}>
@@ -201,6 +276,21 @@ export default function SoftwareIndex({
                                                         ).toLowerCase()}
                                                     </p>
                                                 </div>
+                                                {i.status && (
+                                                    <Pill
+                                                        tone={
+                                                            i.status ===
+                                                            'below_minimum'
+                                                                ? 'deny'
+                                                                : 'pending'
+                                                        }
+                                                    >
+                                                        {i.status ===
+                                                        'below_minimum'
+                                                            ? 'Outdated'
+                                                            : 'Behind'}
+                                                    </Pill>
+                                                )}
                                                 <span className="font-mono text-xs text-muted-foreground">
                                                     {i.version ?? '-'}
                                                 </span>

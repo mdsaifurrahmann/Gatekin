@@ -44,6 +44,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('applications/{slug}', [ApplicationController::class, 'update'])->name('applications.update');
     Route::get('hardening', [HardeningController::class, 'index'])->name('hardening.index');
     Route::get('software', [SoftwareController::class, 'index'])->name('software.index');
+    Route::put('software/minimum', [SoftwareController::class, 'minimum'])->name('software.minimum');
 
     Route::get('storage', [StorageController::class, 'index'])->name('storage.index');
     Route::put('storage/groups/{group}', [StorageController::class, 'update'])->name('storage.groups.update');
