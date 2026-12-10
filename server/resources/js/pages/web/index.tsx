@@ -1,4 +1,4 @@
-import { Form, Head, router, usePage } from '@inertiajs/react';
+import { Form, Head, Link, router, usePage } from '@inertiajs/react';
 import { Trash2 } from 'lucide-react';
 import WebController from '@/actions/App/Http/Controllers/WebController';
 import { NativeSelect } from '@/components/gk/native-select';
@@ -8,6 +8,8 @@ import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
+import { timeAgo } from '@/lib/format';
+import { show as computerShow } from '@/routes/computers';
 import { index as webIndex } from '@/routes/web';
 import { update as updateCategory } from '@/routes/web/categories';
 import { destroy as destroyRule } from '@/routes/web/rules';
@@ -29,16 +31,27 @@ type Rule = {
 
 type Group = { id: number; name: string };
 
+type Block = {
+    id: number;
+    domain: string | null;
+    query: string | null;
+    username: string | null;
+    occurred_at: string;
+    computer: { id: number; hostname: string };
+};
+
 export default function WebIndex({
     categories,
     groups,
     enabled,
     rules,
+    blocks,
 }: {
     categories: Category[];
     groups: Group[];
     enabled: string[];
     rules: Rule[];
+    blocks: Block[];
 }) {
     const { auth } = usePage<{ auth: Auth }>().props;
     const on = new Set(enabled);
@@ -241,6 +254,49 @@ export default function WebIndex({
                                             <Trash2 className="size-4" />
                                         </Button>
                                     )}
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </Section>
+
+                <Section
+                    title="Recent blocks"
+                    description="Lookups the agent's DNS resolver refused. Repeats from one computer are counted once a minute."
+                >
+                    {blocks.length === 0 ? (
+                        <EmptyState
+                            title="Nothing blocked yet"
+                            description="Blocked lookups show up here as soon as an agent refuses one."
+                        />
+                    ) : (
+                        <ul className="divide-y">
+                            {blocks.map((b) => (
+                                <li
+                                    key={b.id}
+                                    className="flex items-center gap-3 px-4 py-2.5"
+                                >
+                                    <div className="min-w-0 flex-1">
+                                        <p className="truncate text-sm font-medium">
+                                            {b.query ?? b.domain}
+                                        </p>
+                                        <p className="truncate text-xs text-muted-foreground">
+                                            {b.query !== b.domain &&
+                                                `Matches ${b.domain} · `}
+                                            <Link
+                                                href={computerShow(
+                                                    b.computer.id,
+                                                )}
+                                                className="hover:underline"
+                                            >
+                                                {b.computer.hostname}
+                                            </Link>
+                                            {b.username && ` · ${b.username}`}
+                                        </p>
+                                    </div>
+                                    <span className="tabular text-xs whitespace-nowrap text-muted-foreground">
+                                        {timeAgo(b.occurred_at)}
+                                    </span>
                                 </li>
                             ))}
                         </ul>

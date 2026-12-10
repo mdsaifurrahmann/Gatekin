@@ -7,6 +7,8 @@ use App\Models\User;
 use App\Models\WebCategory;
 use App\Models\WebRule;
 use App\Support\WebControl;
+use Illuminate\Support\Str;
+use Inertia\Testing\AssertableInertia as Assert;
 
 function webBlock(Computer $computer): array
 {
@@ -80,4 +82,21 @@ it('raises a tamper alert when the agent restores the hosts file', function () {
     agentCall($computer, 'POST', route('agent.events'), ['events' => [blockedEvent(['type' => 'web.hosts_restored', 'action' => null, 'severity' => 'warning'])]])->assertOk();
 
     expect($computer->fresh()->status())->toBe('tamper');
+});
+
+it('lists blocked lookups and flags DNS tampering', function () {
+    $computer = Computer::factory()->create(['hostname' => 'mac-07']);
+
+    agentCall($computer, 'POST', route('agent.events'), ['events' => [
+        ['uuid' => (string) Str::uuid(), 'type' => 'web.blocked', 'action' => 'blocked', 'occurred_at' => now()->toIso8601String(), 'data' => ['domain' => 'facebook.com', 'query' => 'www.facebook.com']],
+        ['uuid' => (string) Str::uuid(), 'type' => 'web.dns_restored', 'severity' => 'warning', 'occurred_at' => now()->toIso8601String()],
+    ]])->assertOk();
+
+    expect($computer->fresh()->tamper_detected_at)->not->toBeNull();
+    $this->actingAs(User::factory()->create())->get(route('web.index'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('blocks', 1)
+            ->where('blocks.0.domain', 'facebook.com')
+            ->where('blocks.0.query', 'www.facebook.com')
+            ->where('blocks.0.computer.hostname', 'mac-07'));
 });

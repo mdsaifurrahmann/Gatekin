@@ -152,7 +152,7 @@ pub fn apply_hosts(path: &Path, domains: &[String]) -> Result<HostsChange> {
     })
 }
 
-fn flush_dns() {
+pub(crate) fn flush_dns() {
     #[cfg(target_os = "macos")]
     {
         let _ = std::process::Command::new("/usr/bin/dscacheutil")

@@ -149,6 +149,12 @@ pub fn run(data_dir: PathBuf, args: RunArgs, stop: Option<Receiver<()>>) -> Resu
         .name("storage".into())
         .spawn(move || storage.run(&storage_stop))?;
 
+    let resolver_stop = Arc::clone(&stop);
+    let resolver = crate::resolver::Resolver::new(Arc::clone(&shared));
+    std::thread::Builder::new()
+        .name("resolver".into())
+        .spawn(move || resolver.run(&resolver_stop))?;
+
     let installs_stop = Arc::clone(&stop);
     let installs = crate::installs::InstallWatcher::new(Arc::clone(&shared));
     std::thread::Builder::new()
@@ -363,6 +369,12 @@ pub fn uninstall(data_dir: &Path, code: &str) -> Result<()> {
     }
     let outbox = Outbox::open(&outbox_path(data_dir))?;
     outbox.set_state("released", "1")?;
+    // Hand web settings back before the services go away.
+    crate::web_dns::restore(&outbox);
+    if gatekin_platform::hosts_override().is_none() {
+        let _ = gatekin_platform::apply_hosts(&gatekin_platform::hosts_path(), &[]);
+        let _ = gatekin_platform::set_browser_doh(false);
+    }
     let mut event = AgentEvent::new("agent.uninstalled");
     event.severity = "warning".into();
     event.username = gatekin_platform::console_user().map(|(_, name)| name);

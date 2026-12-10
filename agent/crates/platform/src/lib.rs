@@ -1,3 +1,4 @@
+pub mod dns;
 mod hardening;
 mod installer;
 mod inventory;

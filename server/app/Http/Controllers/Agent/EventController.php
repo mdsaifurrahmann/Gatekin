@@ -66,6 +66,10 @@ class EventController extends Controller
             $computer->flagTamper('Someone edited the Gatekin section of the hosts file. The agent put the web block list back.');
         }
 
+        if (collect($rows)->contains('type', 'web.dns_restored')) {
+            $computer->flagTamper('Someone changed the DNS servers away from Gatekin. The agent pointed them back.');
+        }
+
         $this->alertPresetMatches($computer, $rows);
 
         if ($computer->effectiveMode() === ProtectionMode::Installation) {

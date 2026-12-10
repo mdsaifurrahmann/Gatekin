@@ -3,10 +3,12 @@ mod guard;
 mod installs;
 mod monitor;
 mod paths;
+mod resolver;
 mod state;
 mod storage;
 mod sync;
 mod update;
+mod web_dns;
 
 use anyhow::Result;
 use clap::{Args, Parser, Subcommand};

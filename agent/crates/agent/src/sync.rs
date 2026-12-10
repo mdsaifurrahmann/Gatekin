@@ -143,13 +143,20 @@ impl Syncer {
         let block = self.shared.active().policy.web.block.clone();
         let outbox = self.shared.outbox();
         let applied = outbox.get_state("web_hosts").ok().flatten();
-        let change = match gatekin_platform::apply_hosts(&gatekin_platform::hosts_path(), &block) {
-            Ok(change) => change,
-            Err(e) => {
-                tracing::error!("could not update the hosts file: {e:#}");
-                return;
-            }
+        // With the resolver in charge, blocked names must reach it, so the hosts file stands down.
+        let hosts_block: &[String] = if crate::web_dns::active(&block) {
+            &[]
+        } else {
+            &block
         };
+        let change =
+            match gatekin_platform::apply_hosts(&gatekin_platform::hosts_path(), hosts_block) {
+                Ok(change) => change,
+                Err(e) => {
+                    tracing::error!("could not update the hosts file: {e:#}");
+                    return;
+                }
+            };
         let before = change.before.join(",");
         let after = change.after.join(",");
         if change.changed && applied.as_deref().is_some_and(|a| a != before) {
@@ -172,6 +179,7 @@ impl Syncer {
         if gatekin_platform::hosts_override().is_some() {
             return;
         }
+        crate::web_dns::enforce(&outbox, &block);
         let doh_off = !block.is_empty();
         if outbox.get_state("web_doh_off").ok().flatten().as_deref()
             != Some(if doh_off { "1" } else { "0" })

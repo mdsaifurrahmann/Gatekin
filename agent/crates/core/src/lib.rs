@@ -1,4 +1,5 @@
 pub mod bundle;
+pub mod dns;
 pub mod engine;
 pub mod identity;
 pub mod policy;

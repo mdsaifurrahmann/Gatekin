@@ -86,6 +86,10 @@ printf '127.0.0.1\tlocalhost\n::1\tlocalhost\n' >"$GATEKIN_HOSTS_FILE"
 # Debug builds treat disk images named GKE2E* as USB sticks.
 export GATEKIN_STORAGE_TEST_IMAGES=GKE2E
 export GATEKIN_APPS_DIR="$WORK/Applications"
+export GATEKIN_DNS_ADDR=127.0.0.1:5399
+# Forward through this Mac's own DNS server, as the agent would on a real network.
+GATEKIN_DNS_UPSTREAM="$(scutil --dns 2>/dev/null | awk '/nameserver\[0\]/{print $3; exit}')"
+export GATEKIN_DNS_UPSTREAM
 mkdir -p "$GATEKIN_APPS_DIR"
 "$AGENT" run --data-dir "$DATA" --user-mode --only-under "$APPS" --no-prompt --scan-ms 50 >"$WORK/agent.log" 2>&1 &
 PIDS+=($!)
@@ -198,6 +202,20 @@ eventually 20 hosts_blocked || fail "agent did not restore the hand-edited hosts
 restored_reported() { [ "$(sql "select count(*) from events where type = 'web.hosts_restored'")" -ge 1 ]; }
 eventually 20 restored_reported || fail "hosts restore was not reported"
 pass "hand edit was reverted and reported as tamper"
+
+step "DNS resolver refuses blocked domains and reports them"
+answer="$(dig @127.0.0.1 -p 5399 +tries=1 +time=2 www.facebook.com A 2>/dev/null | awk '/status:/{print $6}' | tr -d ,)"
+[ "$answer" = "NXDOMAIN" ] || fail "resolver answered '$answer' for a blocked domain"
+dns_reported() { [ "$(sql "select count(*) from events where type = 'web.blocked' and json_extract(data, '$.domain') = 'facebook.com'")" -ge 1 ]; }
+eventually 20 dns_reported || fail "blocked lookup was not reported"
+pass "www.facebook.com got NXDOMAIN and a web.blocked event"
+if [ -n "$GATEKIN_DNS_UPSTREAM" ] && dig @"$GATEKIN_DNS_UPSTREAM" +tries=1 +time=2 example.com A >/dev/null 2>&1; then
+    answer="$(dig @127.0.0.1 -p 5399 +tries=1 +time=4 example.com A 2>/dev/null | awk '/status:/{print $6}' | tr -d ,)"
+    [ "$answer" = "NOERROR" ] || fail "resolver answered '$answer' for an allowed domain"
+    pass "example.com forwarded to $GATEKIN_DNS_UPSTREAM"
+else
+    echo "  (offline: forwarding not checked)"
+fi
 
 if [ "$(uname)" = "Darwin" ]; then
     step "USB storage: block, approve, read-only"

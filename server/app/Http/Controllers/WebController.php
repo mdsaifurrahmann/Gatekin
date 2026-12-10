@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\PolicyEffect;
 use App\Models\AuditLog;
+use App\Models\Event;
 use App\Models\Group;
 use App\Models\WebCategory;
 use App\Models\WebRule;
@@ -38,6 +39,19 @@ class WebController extends Controller
                 'effect' => $r->effect->value,
                 'group' => $r->group?->name,
             ]),
+            'blocks' => Event::with('computer:id,hostname')
+                ->where('type', 'web.blocked')
+                ->latest('occurred_at')
+                ->limit(25)
+                ->get()
+                ->map(fn (Event $e) => [
+                    'id' => $e->id,
+                    'domain' => $e->data['domain'] ?? null,
+                    'query' => $e->data['query'] ?? null,
+                    'username' => $e->username,
+                    'occurred_at' => $e->occurred_at->toIso8601String(),
+                    'computer' => ['id' => $e->computer->id, 'hostname' => $e->computer->hostname],
+                ]),
         ]);
     }
 
