@@ -1,8 +1,9 @@
+use anyhow::{Context, Result};
 use gatekin_client::{AgentEvent, Outbox};
 use gatekin_platform::service::{Health, ServiceSpec, ensure};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use crate::paths::{AGENT_SERVICE, WATCHDOG_SERVICE, installed_binary};
 use crate::state::outbox_path;
@@ -41,8 +42,97 @@ fn service_args(data_dir: &Path, log: &str) -> Vec<String> {
     args
 }
 
+/// Where the sealed copy of the installed binary lives, inside the root-only data dir.
+pub fn sealed_binary(data_dir: &Path) -> PathBuf {
+    let name = installed_binary()
+        .file_name()
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("gatekin"));
+    data_dir.join("sealed").join(name)
+}
+
+/// Keep a sealed copy of `binary` that the guard restores from.
+pub fn seal(binary: &Path, sealed: &Path) -> Result<()> {
+    if let Some(dir) = sealed.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    replace_with(binary, sealed).with_context(|| format!("sealing {}", sealed.display()))
+}
+
+/// Copy `source` over `target` without leaving a half-written file behind.
+fn replace_with(source: &Path, target: &Path) -> Result<()> {
+    let staged = target.with_extension("restore");
+    std::fs::copy(source, &staged)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&staged, std::fs::Permissions::from_mode(0o755))?;
+    }
+    #[cfg(windows)]
+    if target.exists() {
+        // A running executable cannot be overwritten on Windows, but it can be renamed.
+        let aside = target.with_extension("old");
+        let _ = std::fs::remove_file(&aside);
+        std::fs::rename(target, &aside)?;
+    }
+    std::fs::rename(&staged, target)?;
+    Ok(())
+}
+
+/// Watches the installed binary and puts the sealed copy back when it is
+/// deleted or altered. Hashes only when the file's size or time changes.
+#[derive(Default)]
+pub struct BinaryGuard {
+    sealed_hash: Option<String>,
+    seen: Option<(u64, SystemTime)>,
+}
+
+impl BinaryGuard {
+    /// Returns what was repaired, if anything.
+    pub fn check(&mut self, target: &Path, sealed: &Path) -> Result<Option<String>> {
+        if !sealed.exists() {
+            return Ok(None);
+        }
+        let sealed_hash = match &self.sealed_hash {
+            Some(hash) => hash.clone(),
+            None => {
+                let hash = gatekin_core::sha256_file(sealed)?;
+                self.sealed_hash = Some(hash.clone());
+                hash
+            }
+        };
+        let detail = match std::fs::metadata(target) {
+            Err(_) => "agent binary was missing",
+            Ok(meta) => {
+                let stamp = (meta.len(), meta.modified()?);
+                if self.seen == Some(stamp) {
+                    return Ok(None);
+                }
+                if gatekin_core::sha256_file(target).ok().as_deref() == Some(sealed_hash.as_str()) {
+                    self.seen = Some(stamp);
+                    return Ok(None);
+                }
+                "agent binary was modified"
+            }
+        };
+        replace_with(sealed, target).with_context(|| format!("restoring {}", target.display()))?;
+        self.seen = None;
+        Ok(Some(detail.into()))
+    }
+}
+
+fn tamper(outbox: &Outbox, subject: &str, detail: &str) {
+    let mut event = AgentEvent::new("agent.tamper");
+    event.action = Some("detected".into());
+    event.severity = "critical".into();
+    event.data = Some(serde_json::json!({ "service": subject, "detail": detail }));
+    let _ = outbox.push(&event);
+}
+
 pub fn watch(peer: ServiceSpec, data_dir: &Path, stop: &AtomicBool) {
     tracing::info!(peer = peer.name, "guard started");
+    let mut binary = BinaryGuard::default();
+    let sealed = sealed_binary(data_dir);
     while !stop.load(Ordering::Relaxed) {
         let outbox = Outbox::open(&outbox_path(data_dir));
         let released = outbox
@@ -52,16 +142,25 @@ pub fn watch(peer: ServiceSpec, data_dir: &Path, stop: &AtomicBool) {
             .as_deref()
             == Some("1");
         if !released {
+            match binary.check(&installed_binary(), &sealed) {
+                Ok(Some(detail)) => {
+                    tracing::warn!(%detail, "restored the agent binary from the sealed copy");
+                    if let Ok(outbox) = &outbox {
+                        tamper(
+                            outbox,
+                            "binary",
+                            &format!("{detail}, restored from the sealed copy"),
+                        );
+                    }
+                }
+                Ok(None) => {}
+                Err(e) => tracing::error!("could not check the agent binary: {e:#}"),
+            }
             match ensure(&peer) {
                 Ok(Health::Repaired(detail)) => {
                     tracing::warn!(peer = peer.name, %detail, "repaired");
                     if let Ok(outbox) = &outbox {
-                        let mut event = AgentEvent::new("agent.tamper");
-                        event.action = Some("detected".into());
-                        event.severity = "critical".into();
-                        event.data =
-                            Some(serde_json::json!({ "service": peer.name, "detail": detail }));
-                        let _ = outbox.push(&event);
+                        tamper(outbox, peer.name, &detail);
                     }
                 }
                 Ok(Health::Healthy) => {}
@@ -75,5 +174,50 @@ pub fn watch(peer: ServiceSpec, data_dir: &Path, stop: &AtomicBool) {
             }
             std::thread::sleep(Duration::from_millis(300));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn restores_a_deleted_or_altered_binary() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let target = dir.path().join("gatekin");
+        let sealed = dir.path().join("sealed").join("gatekin");
+        std::fs::write(&target, b"real agent")?;
+        seal(&target, &sealed)?;
+        let mut guard = BinaryGuard::default();
+
+        assert_eq!(guard.check(&target, &sealed)?, None);
+        assert_eq!(guard.check(&target, &sealed)?, None);
+
+        std::fs::remove_file(&target)?;
+        assert_eq!(
+            guard.check(&target, &sealed)?.as_deref(),
+            Some("agent binary was missing")
+        );
+        assert_eq!(std::fs::read(&target)?, b"real agent");
+
+        std::fs::write(&target, b"evil agent!")?;
+        assert_eq!(
+            guard.check(&target, &sealed)?.as_deref(),
+            Some("agent binary was modified")
+        );
+        assert_eq!(std::fs::read(&target)?, b"real agent");
+        assert_eq!(guard.check(&target, &sealed)?, None);
+        Ok(())
+    }
+
+    #[test]
+    fn does_nothing_without_a_sealed_copy() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let mut guard = BinaryGuard::default();
+        assert_eq!(
+            guard.check(&dir.path().join("gatekin"), &dir.path().join("sealed"))?,
+            None
+        );
+        Ok(())
     }
 }

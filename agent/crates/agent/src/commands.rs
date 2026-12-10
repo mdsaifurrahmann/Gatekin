@@ -8,7 +8,7 @@ use std::sync::mpsc::{self, Receiver};
 use std::time::Duration;
 
 use crate::RunArgs;
-use crate::guard::{agent_spec, watch, watchdog_spec};
+use crate::guard::{agent_spec, seal, sealed_binary, watch, watchdog_spec};
 use crate::monitor::{Monitor, MonitorOptions};
 use crate::paths::{AGENT_SERVICE, WATCHDOG_SERVICE, install_dir, installed_binary};
 use crate::state::{Shared, load_cached_policy, load_config, outbox_path};
@@ -85,6 +85,7 @@ pub fn install(data_dir: &Path, server: Option<&str>, token: Option<&str>) -> Re
         }
         std::fs::rename(&staged, &target)?;
     }
+    seal(&target, &sealed_binary(data_dir))?;
 
     let mut event = AgentEvent::new("agent.installed");
     event.data = Some(serde_json::json!({ "version": env!("CARGO_PKG_VERSION") }));
