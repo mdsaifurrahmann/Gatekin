@@ -61,12 +61,13 @@ class PolicyController extends Controller
             'scope' => ['required', Rule::enum(PolicyScope::class)],
             'group_id' => ['nullable', 'required_if:scope,group', 'exists:groups,id'],
             'computer_id' => ['nullable', 'required_if:scope,computer', 'exists:computers,id'],
-            'matcher' => ['required', Rule::enum(PolicyMatcher::class)],
+            // Elevation is tied to exact files or signed publishers, never a path someone could reuse.
+            'matcher' => ['required', Rule::enum(PolicyMatcher::class), Rule::when($request->input('effect') === 'elevate', [Rule::in(['sha256', 'publisher'])])],
             'value' => ['required', 'string', 'max:1024', Rule::when($request->input('matcher') === 'sha256', ['regex:/^[a-fA-F0-9]{64}$/'])],
             'signer' => ['nullable', 'string', 'max:255'],
             'effect' => ['required', Rule::enum(PolicyEffect::class)],
             'priority' => ['nullable', 'integer', 'between:1,1000'],
-            'expires_at' => ['nullable', 'date', 'after:now'],
+            'expires_at' => ['nullable', 'required_if:effect,elevate', 'date', 'after:now', Rule::when($request->input('effect') === 'elevate', ['before_or_equal:'.now()->addDays(30)->toDateTimeString()])],
             'notes' => ['nullable', 'string', 'max:255'],
         ]);
 

@@ -32,7 +32,7 @@ type Policy = {
     matcher: 'sha256' | 'publisher' | 'path';
     value: string;
     signer: string | null;
-    effect: 'allow' | 'deny';
+    effect: 'allow' | 'deny' | 'elevate';
     priority: number;
     expires_at: string | null;
     expired: boolean;
@@ -124,6 +124,9 @@ function CreateRule({
                                     >
                                         <option value="allow">Allow</option>
                                         <option value="deny">Deny</option>
+                                        <option value="elevate">
+                                            Allow as admin
+                                        </option>
                                     </NativeSelect>
                                 </div>
                                 <div className="grid gap-2">
@@ -254,7 +257,8 @@ function CreateRule({
                                 </div>
                                 <div className="grid gap-2">
                                     <Label htmlFor="expires_at">
-                                        Expires (optional)
+                                        Expires (required for admin, at most 30
+                                        days)
                                     </Label>
                                     <Input
                                         id="expires_at"
@@ -402,13 +406,19 @@ export default function Policies({
                                                         <Pill
                                                             tone={
                                                                 p.effect ===
-                                                                'allow'
-                                                                    ? 'allow'
-                                                                    : 'deny'
+                                                                'deny'
+                                                                    ? 'deny'
+                                                                    : p.effect ===
+                                                                        'elevate'
+                                                                      ? 'pending'
+                                                                      : 'allow'
                                                             }
                                                             className="capitalize"
                                                         >
-                                                            {p.effect}
+                                                            {p.effect ===
+                                                            'elevate'
+                                                                ? 'Admin'
+                                                                : p.effect}
                                                         </Pill>
                                                     </td>
                                                     <td className="w-full max-w-0 px-3 py-2.5">

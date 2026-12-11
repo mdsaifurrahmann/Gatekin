@@ -86,7 +86,7 @@ class WebController extends Controller
 
         $data = $request->validate([
             'domain' => ['required', 'string', 'max:300'],
-            'effect' => ['required', Rule::enum(PolicyEffect::class)],
+            'effect' => ['required', Rule::enum(PolicyEffect::class)->only([PolicyEffect::Allow, PolicyEffect::Deny])],
             'group_id' => ['nullable', 'integer', 'exists:groups,id'],
         ]);
         $domain = WebControl::normalize($data['domain'])

@@ -1,4 +1,5 @@
 mod commands;
+mod elevate;
 mod guard;
 mod installs;
 mod monitor;
@@ -69,6 +70,12 @@ pub enum Command {
         #[arg(long, help = "End an active unlock now")]
         end: bool,
     },
+    #[command(about = "Run an IT-approved admin tool with admin rights")]
+    Elevate {
+        path: PathBuf,
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        args: Vec<String>,
+    },
     #[command(about = "Remove the agent using the uninstall code from the cockpit")]
     Uninstall {
         #[arg(long)]
@@ -133,6 +140,10 @@ pub fn dispatch(cli: Cli, stop: Option<Receiver<()>>) -> Result<()> {
         Command::Request { path, reason } => commands::request(&data_dir, &path, reason.as_deref()),
         Command::Unlock { code, end } => commands::unlock(&data_dir, code.as_deref(), end),
         Command::Uninstall { code } => commands::uninstall(&data_dir, &code),
+        Command::Elevate { path, args } => {
+            let code = elevate::client(&path, &args)?;
+            std::process::exit(code);
+        }
     }
 }
 

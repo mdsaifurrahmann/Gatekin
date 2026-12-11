@@ -6,6 +6,7 @@ use App\Models\Computer;
 use App\Models\Event;
 use App\Models\Policy;
 use App\Models\User;
+use Illuminate\Support\Str;
 
 it('stores events and acknowledges every uuid', function () {
     $computer = Computer::factory()->create();
@@ -72,4 +73,14 @@ it('does not auto-allow learned software outside installation mode', function ()
     agentCall($computer, 'POST', route('agent.events'), ['events' => [blockedEvent(['action' => 'learned'])]])->assertOk();
 
     expect(Policy::count())->toBe(0);
+});
+
+it('accepts any short action word, such as storage read_only or elevation denied', function () {
+    $computer = Computer::factory()->create();
+    $event = fn (string $action) => [
+        'uuid' => (string) Str::uuid(), 'type' => 'elevation', 'action' => $action, 'severity' => 'warning',
+        'occurred_at' => now()->toIso8601String(),
+    ];
+    agentCall($computer, 'POST', route('agent.events'), ['events' => [$event('denied'), $event('read_only')]])->assertOk();
+    agentCall($computer, 'POST', route('agent.events'), ['events' => [$event('Drop Table')]])->assertUnprocessable();
 });

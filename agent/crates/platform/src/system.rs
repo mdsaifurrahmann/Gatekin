@@ -119,6 +119,17 @@ pub fn user_name(_uid: u32) -> Option<String> {
     None
 }
 
+/// The user id of the process on the other end of a local socket.
+#[cfg(unix)]
+pub fn peer_uid(stream: &std::os::unix::net::UnixStream) -> Option<u32> {
+    use std::os::fd::AsRawFd;
+    let mut uid: libc::uid_t = 0;
+    let mut gid: libc::gid_t = 0;
+    // SAFETY: the fd is a live socket owned by `stream`, and both out-params are valid.
+    let rc = unsafe { libc::getpeereid(stream.as_raw_fd(), &mut uid, &mut gid) };
+    (rc == 0).then_some(uid)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

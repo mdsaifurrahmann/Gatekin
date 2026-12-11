@@ -155,6 +155,15 @@ pub fn run(data_dir: PathBuf, args: RunArgs, stop: Option<Receiver<()>>) -> Resu
         .name("resolver".into())
         .spawn(move || resolver.run(&resolver_stop))?;
 
+    #[cfg(unix)]
+    {
+        let elevate_stop = Arc::clone(&stop);
+        let elevator = crate::elevate::Elevator::new(Arc::clone(&shared), &data_dir);
+        std::thread::Builder::new()
+            .name("elevate".into())
+            .spawn(move || elevator.run(&elevate_stop))?;
+    }
+
     let installs_stop = Arc::clone(&stop);
     let installs = crate::installs::InstallWatcher::new(Arc::clone(&shared));
     std::thread::Builder::new()

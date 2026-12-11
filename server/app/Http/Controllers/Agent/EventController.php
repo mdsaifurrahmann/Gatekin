@@ -28,7 +28,7 @@ class EventController extends Controller
             'events' => ['required', 'array', 'max:500'],
             'events.*.uuid' => ['required', 'uuid'],
             'events.*.type' => ['required', 'string', 'max:48'],
-            'events.*.action' => ['nullable', 'in:allowed,blocked,learned,detected'],
+            'events.*.action' => ['nullable', 'string', 'regex:/^[a-z_]{1,32}$/'],
             'events.*.severity' => ['nullable', 'in:info,warning,critical'],
             'events.*.occurred_at' => ['required', 'date'],
             'events.*.username' => ['nullable', 'string', 'max:255'],

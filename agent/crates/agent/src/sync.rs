@@ -331,7 +331,26 @@ impl Syncer {
             if batch.is_empty() {
                 return Ok(());
             }
-            let accepted = self.client.send_events(&batch)?;
+            let accepted = match self.client.send_events(&batch) {
+                Ok(accepted) => accepted,
+                // One event the server cannot store must not hold back every later one:
+                // retry one by one and drop only the events refused on their own.
+                Err(e) if e.is_invalid() => {
+                    let mut accepted = Vec::new();
+                    for event in &batch {
+                        match self.client.send_events(std::slice::from_ref(event)) {
+                            Ok(ids) => accepted.extend(ids),
+                            Err(e) if e.is_invalid() => {
+                                tracing::error!(kind = %event.kind, "server refused event, dropping it: {e}");
+                                accepted.push(event.uuid.clone());
+                            }
+                            Err(e) => return Err(e.into()),
+                        }
+                    }
+                    accepted
+                }
+                Err(e) => return Err(e.into()),
+            };
             self.shared.outbox().ack(&accepted)?;
             if batch.len() < EVENT_BATCH {
                 return Ok(());

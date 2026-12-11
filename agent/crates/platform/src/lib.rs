@@ -25,6 +25,8 @@ pub use storage::{
     StorageDevice, StorageVolume, apply_storage_policy, block_device, has_writable_volume,
     make_read_only, removable_devices,
 };
+#[cfg(unix)]
+pub use system::peer_uid;
 pub use system::{SystemInfo, console_user, current_uid, system_info, user_name};
 pub use trusted::is_os_trusted;
 pub use web::{HostsChange, apply_hosts, hosts_override, hosts_path, set_browser_doh};

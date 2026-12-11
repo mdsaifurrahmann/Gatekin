@@ -26,15 +26,27 @@ impl Verdict {
     }
 }
 
-pub fn evaluate(policy: &Policy, identity: &Identity, now: Timestamp) -> Verdict {
-    let hit = policy
+fn first_hit<'a>(policy: &'a Policy, identity: &Identity, now: Timestamp) -> Option<&'a Rule> {
+    policy
         .rules
         .iter()
         .filter(|rule| rule.is_active(now))
-        .find(|rule| matches(rule, identity));
+        .find(|rule| matches(rule, identity))
+}
+
+/// The elevate rule that lets this file run with admin rights right now, if any.
+/// Only the most specific matching rule counts, so a deny always wins.
+pub fn elevation(policy: &Policy, identity: &Identity, now: Timestamp) -> Option<i64> {
+    first_hit(policy, identity, now)
+        .filter(|rule| rule.effect == Effect::Elevate)
+        .map(|rule| rule.id)
+}
+
+pub fn evaluate(policy: &Policy, identity: &Identity, now: Timestamp) -> Verdict {
+    let hit = first_hit(policy, identity, now);
 
     match (hit, policy.mode) {
-        (Some(rule), _) if rule.effect == Effect::Allow => Verdict {
+        (Some(rule), _) if matches!(rule.effect, Effect::Allow | Effect::Elevate) => Verdict {
             action: Action::Allowed,
             rule_id: Some(rule.id),
             would_block: false,
@@ -283,5 +295,29 @@ mod tests {
                 "{path}"
             );
         }
+    }
+
+    #[test]
+    fn elevation_needs_an_active_elevate_rule_that_ranks_first() {
+        let tool = identity("/usr/local/bin/tool", "ab", None);
+        let mut p = policy(
+            Mode::Secure,
+            vec![rule(5, Matcher::Sha256, "ab", Effect::Elevate)],
+        );
+        assert_eq!(elevation(&p, &tool, now()), Some(5));
+        assert_eq!(evaluate(&p, &tool, now()).action, Action::Allowed);
+
+        p.rules
+            .insert(0, rule(4, Matcher::Sha256, "ab", Effect::Deny));
+        assert_eq!(elevation(&p, &tool, now()), None);
+
+        let mut expired = rule(6, Matcher::Sha256, "ab", Effect::Elevate);
+        expired.expires_at = Some(Timestamp::from_second(1_796_817_000).expect("valid timestamp"));
+        let p = policy(
+            Mode::Secure,
+            vec![expired, rule(7, Matcher::Sha256, "ab", Effect::Allow)],
+        );
+        assert_eq!(elevation(&p, &tool, now()), None);
+        assert_eq!(elevation(&p, &identity("/x", "cd", None), now()), None);
     }
 }

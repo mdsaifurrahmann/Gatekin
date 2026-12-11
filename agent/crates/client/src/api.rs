@@ -30,6 +30,11 @@ impl ApiError {
             }
         )
     }
+
+    /// The server understood the request and refused its content (422).
+    pub fn is_invalid(&self) -> bool {
+        matches!(self, ApiError::Status { status: 422, .. })
+    }
 }
 
 #[derive(Debug, Serialize)]

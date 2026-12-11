@@ -87,6 +87,7 @@ printf '127.0.0.1\tlocalhost\n::1\tlocalhost\n' >"$GATEKIN_HOSTS_FILE"
 export GATEKIN_STORAGE_TEST_IMAGES=GKE2E
 export GATEKIN_APPS_DIR="$WORK/Applications"
 export GATEKIN_DNS_ADDR=127.0.0.1:5399
+export GATEKIN_ELEVATE_SOCKET="$WORK/elevate.sock"
 # Forward through this Mac's own DNS server, as the agent would on a real network.
 GATEKIN_DNS_UPSTREAM="$(scutil --dns 2>/dev/null | awk '/nameserver\[0\]/{print $3; exit}')"
 export GATEKIN_DNS_UPSTREAM
@@ -209,6 +210,28 @@ eventually 30 fence_works || fail "the fenced child was not stopped"
 fence_reported() { [ "$(sql "select count(*) from events where type = 'ringfence' and action = 'blocked' and path like '%sleep'")" -ge 1 ]; }
 eventually 20 fence_reported || fail "ringfence block was not reported"
 pass "approved launcher could not start sleep, and the block was reported"
+
+step "Approved elevation runs only approved admin tools"
+printf '#include <stdio.h>\n#include <stdlib.h>\nint main(int c, char **v) { printf("elevated %%s by %%s\\n", c > 1 ? v[1] : "-", getenv("GATEKIN_ELEVATED_BY")); return 3; }\n' >"$WORK/admin-tool.c"
+cc -o "$WORK/admin-tool" "$WORK/admin-tool.c"
+elevate_socket() { [ -S "$GATEKIN_ELEVATE_SOCKET" ]; }
+eventually 20 elevate_socket || fail "elevation socket never appeared"
+if "$AGENT" elevate "$WORK/admin-tool" repair >/dev/null 2>"$WORK/elevate.err"; then fail "unapproved tool was elevated"; fi
+grep -q "not approved to run with admin rights" "$WORK/elevate.err" || fail "unexpected refusal: $(cat "$WORK/elevate.err")"
+TOOL_HASH="$(shasum -a 256 "$WORK/admin-tool" | awk '{print $1}')"
+BEFORE="$(agent_status | awk '/Policy/{print $2}')"
+sql_exec "insert into policies (name, scope, matcher, value, effect, priority, expires_at, created_at, updated_at) values ('E2E admin tool', 'global', 'sha256', '$TOOL_HASH', 'elevate', 100, datetime('now', '+1 hour'), datetime('now'), datetime('now'))"
+elevated() {
+    set +e
+    OUT="$("$AGENT" elevate "$WORK/admin-tool" repair 2>/dev/null)"
+    local code=$?
+    set -e
+    [ "$code" -eq 3 ] && [ "$OUT" = "elevated repair by $(id -u)" ]
+}
+eventually 40 elevated || fail "approved tool was not run through the agent"
+elevation_audited() { [ "$(sql "select count(*) from events where type = 'elevation' and action = 'allowed'")" -ge 1 ] && [ "$(sql "select count(*) from events where type = 'elevation' and action = 'denied'")" -ge 1 ]; }
+eventually 20 elevation_audited || fail "elevation attempts were not reported"
+pass "unapproved tool refused, approved tool ran with its exit code, both audited"
 
 step "Web control blocks a category through the hosts file"
 sql_exec "insert into web_categories (group_id, category, created_at, updated_at) values (null, 'social', datetime('now'), datetime('now'))"

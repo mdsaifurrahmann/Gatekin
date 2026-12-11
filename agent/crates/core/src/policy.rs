@@ -26,6 +26,8 @@ impl Mode {
 pub enum Effect {
     Allow,
     Deny,
+    /// Allowed, and may be run with admin rights through `gatekin elevate`.
+    Elevate,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

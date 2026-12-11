@@ -111,7 +111,8 @@ Rule evaluation order, first match wins:
 4. Default action of the current mode: `learning` allows and records, `monitor` allows and alerts, `secure` denies.
 
 Rule matchers: `sha256`, `publisher` (Windows Authenticode subject, macOS Team ID + signing identifier), `path` (with signer requirement so a copied binary in an allowed path still fails), and `application` (a named catalog entry that bundles the above).
-Rule effects: `allow`, `deny`, `ringfence` (allow with child-process and network limits), `elevate` (later phase).
+Rule effects: `allow`, `deny` and `elevate` (allow, and runnable with admin rights through `gatekin elevate` until a required expiry of at most 30 days; macOS and Linux for now).
+Ringfence rules and per-app network blocks are separate lists in the policy.
 Rules can carry `expires_at` and a weekly schedule.
 
 ### 4.3 Installation control
