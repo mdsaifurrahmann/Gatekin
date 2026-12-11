@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AuditLog;
 use App\Models\Event;
 use App\Models\Group;
+use App\Models\NetworkBlock;
 use App\Models\RingfenceRule;
 use App\Support\RingfencePresets;
 use Illuminate\Http\RedirectResponse;
@@ -29,6 +30,12 @@ class RingfenceController extends Controller
             'presets' => collect(RingfencePresets::all())->map(fn (array $p, string $slug) => [
                 'slug' => $slug, 'name' => $p['name'], 'description' => $p['description'],
             ])->values(),
+            'networkBlocks' => NetworkBlock::with('group:id,name')->orderBy('name')->get()->map(fn (NetworkBlock $b) => [
+                'id' => $b->id,
+                'name' => $b->name,
+                'program' => $b->program,
+                'group' => $b->group?->name,
+            ]),
             'groups' => Group::orderBy('name')->get(['id', 'name']),
             'events' => Event::with('computer:id,hostname')
                 ->where('type', 'ringfence')
@@ -91,6 +98,35 @@ class RingfenceController extends Controller
         $rule->delete();
         AuditLog::record('ringfence.deleted', null, ['name' => $rule->name]);
         Inertia::flash('toast', ['type' => 'success', 'message' => "Ringfence removed: {$rule->name}"]);
+
+        return back();
+    }
+
+    public function blockNetwork(Request $request): RedirectResponse
+    {
+        $this->authorize('manage');
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            // An absolute Windows path, optionally starting with an environment variable; no quotes.
+            'program' => ['required', 'string', 'max:1024', 'regex:/^([a-zA-Z]:\\\\|%[A-Za-z_]+%\\\\)[^"\'\n]+$/'],
+            'group_id' => ['nullable', 'integer', Rule::exists('groups', 'id')],
+        ], ['program.regex' => 'Use the full Windows path, such as C:\\Program Files\\App\\app.exe.']);
+
+        $block = NetworkBlock::create([...$data, 'created_by' => $request->user()?->id]);
+        AuditLog::record('network.blocked', $block, ['name' => $block->name, 'program' => $block->program]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => "{$block->name} is cut off from the network"]);
+
+        return back();
+    }
+
+    public function unblockNetwork(NetworkBlock $block): RedirectResponse
+    {
+        $this->authorize('manage');
+
+        $block->delete();
+        AuditLog::record('network.unblocked', null, ['name' => $block->name, 'program' => $block->program]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => "{$block->name} can use the network again"]);
 
         return back();
     }

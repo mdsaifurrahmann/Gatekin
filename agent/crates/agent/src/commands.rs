@@ -371,6 +371,9 @@ pub fn uninstall(data_dir: &Path, code: &str) -> Result<()> {
     outbox.set_state("released", "1")?;
     // Hand web settings back before the services go away.
     crate::web_dns::restore(&outbox);
+    if let Err(e) = gatekin_platform::apply_network_block(&[]) {
+        tracing::warn!("could not remove firewall rules: {e:#}");
+    }
     if gatekin_platform::hosts_override().is_none() {
         let _ = gatekin_platform::apply_hosts(&gatekin_platform::hosts_path(), &[]);
         let _ = gatekin_platform::set_browser_doh(false);

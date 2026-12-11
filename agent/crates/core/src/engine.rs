@@ -137,6 +137,7 @@ mod tests {
             web: Default::default(),
             storage: Default::default(),
             ringfence: Vec::new(),
+            network_block: Vec::new(),
         }
     }
 

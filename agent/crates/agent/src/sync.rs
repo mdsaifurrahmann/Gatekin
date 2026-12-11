@@ -89,6 +89,7 @@ impl Syncer {
             }
         }
         self.enforce_web();
+        self.enforce_network();
         self.handle_update(response.update.as_ref());
         for decision in &response.requests {
             self.shared.outbox().resolve_request(
@@ -139,6 +140,53 @@ impl Syncer {
 
     /// Keep the hosts file and browser DoH policies in line with the policy.
     /// Runs every sync, so a hand-edited hosts file is put back within one poll.
+    /// Keep the firewall's Gatekin rules in line with the policy. Rules that
+    /// disappear between syncs were removed by hand and are reported as tamper.
+    fn enforce_network(&self) {
+        if !gatekin_platform::network_block_supported() {
+            return;
+        }
+        let programs = self.shared.active().policy.network_block.clone();
+        let outbox = self.shared.outbox();
+        let applied = outbox
+            .get_state("network_block")
+            .ok()
+            .flatten()
+            .unwrap_or_default();
+        let change = match gatekin_platform::apply_network_block(&programs) {
+            Ok(change) => change,
+            Err(e) => {
+                tracing::error!("could not update firewall rules: {e:#}");
+                return;
+            }
+        };
+        let was: Vec<&str> = applied.split('\n').filter(|p| !p.is_empty()).collect();
+        let restored: Vec<&String> = change
+            .added
+            .iter()
+            .filter(|p| was.contains(&p.as_str()))
+            .collect();
+        if !restored.is_empty() {
+            let mut event = AgentEvent::new("network.rules_restored");
+            event.severity = "warning".into();
+            event.data = Some(serde_json::json!({ "programs": restored }));
+            if let Err(e) = outbox.push(&event) {
+                tracing::error!("could not store event: {e:#}");
+            }
+            tracing::warn!("firewall rules were removed outside Gatekin, restored");
+        }
+        let mut now: Vec<String> = programs
+            .iter()
+            .filter_map(|p| gatekin_platform::normalize_program(p))
+            .collect();
+        now.sort();
+        now.dedup();
+        let now = now.join("\n");
+        if now != applied {
+            let _ = outbox.set_state("network_block", &now);
+        }
+    }
+
     fn enforce_web(&self) {
         let block = self.shared.active().policy.web.block.clone();
         let outbox = self.shared.outbox();

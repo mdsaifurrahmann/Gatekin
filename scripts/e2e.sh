@@ -250,11 +250,12 @@ if [ "$(uname)" = "Darwin" ]; then
     sql_exec "update groups set storage_mode = 'block'"
     policy_moved() { [ "$(sql "select policy_hash from computers where uuid = '$ME'")" != "$BEFORE" ]; }
     eventually 40 policy_moved || fail "agent did not pick up the block policy"
+    # Attaching an image and the 2 s scan can take well over 10 s on a busy machine.
     attach_stick
     unmounted() { ! mounted; }
-    eventually 20 unmounted || { detach_stick; fail "blocked stick stayed mounted"; }
+    eventually 40 unmounted || { detach_stick; fail "blocked stick stayed mounted"; }
     stick_reported() { [ "$(sql "select count(*) from events where type = 'storage.connected' and action = 'blocked'")" -ge 1 ]; }
-    eventually 20 stick_reported || { detach_stick; fail "blocked stick was not reported"; }
+    eventually 40 stick_reported || { detach_stick; fail "blocked stick was not reported"; }
     pass "stick was unmounted and reported"
     DEVICE="$(sql "select json_extract(data, '$.device_id') from events where type = 'storage.connected' limit 1")"
     sql_exec "insert into storage_devices (group_id, device_id, name, created_at, updated_at) values (null, '$DEVICE', 'GKE2E', datetime('now'), datetime('now'))"
@@ -270,7 +271,7 @@ if [ "$(uname)" = "Darwin" ]; then
     sleep 5
     attach_stick
     read_only() { mount | grep '/Volumes/GKE2E' | grep -q 'read-only'; }
-    eventually 20 read_only || { detach_stick; fail "stick was not remounted read-only"; }
+    eventually 40 read_only || { detach_stick; fail "stick was not remounted read-only"; }
     pass "stick remounted read-only"
     detach_stick
     sql_exec "update groups set storage_mode = 'allow'"

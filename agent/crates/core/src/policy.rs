@@ -65,6 +65,9 @@ pub struct Policy {
     pub storage: StoragePolicy,
     #[serde(default)]
     pub ringfence: Vec<crate::ringfence::RingfenceRule>,
+    /// Programs (full paths) cut off from the network.
+    #[serde(default)]
+    pub network_block: Vec<String>,
 }
 
 /// What happens when a removable storage device is connected.
@@ -133,6 +136,7 @@ impl Policy {
             web: WebPolicy::default(),
             storage: StoragePolicy::default(),
             ringfence: Vec::new(),
+            network_block: Vec::new(),
         }
     }
 }

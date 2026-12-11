@@ -1,4 +1,5 @@
 pub mod dns;
+mod firewall;
 mod hardening;
 mod installer;
 mod inventory;
@@ -11,6 +12,9 @@ mod system;
 mod trusted;
 mod web;
 
+pub use firewall::{
+    FirewallChange, apply_network_block, network_block_supported, normalize_program,
+};
 pub use hardening::{Hardening, hardening};
 pub use installer::{installer_package, is_installer};
 pub use inventory::{InstalledApp, bundle_executable, installed_software};

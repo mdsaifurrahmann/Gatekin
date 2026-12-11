@@ -55,6 +55,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('releases', [ReleaseController::class, 'index'])->name('releases.index');
     Route::patch('releases/{release}', [ReleaseController::class, 'update'])->name('releases.update');
 
+    Route::post('ringfence/network', [RingfenceController::class, 'blockNetwork'])->name('ringfence.network.store');
+    Route::delete('ringfence/network/{block}', [RingfenceController::class, 'unblockNetwork'])->name('ringfence.network.destroy');
     Route::get('ringfence', [RingfenceController::class, 'index'])->name('ringfence.index');
     Route::post('ringfence', [RingfenceController::class, 'store'])->name('ringfence.store');
     Route::put('ringfence/{rule}', [RingfenceController::class, 'update'])->name('ringfence.update');

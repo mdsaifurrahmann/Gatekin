@@ -17,6 +17,7 @@ import {
     store as storeRule,
     update as updateRule,
 } from '@/routes/ringfence';
+import { destroy as destroyNetwork } from '@/routes/ringfence/network';
 import type { Auth } from '@/types';
 
 type Rule = {
@@ -26,6 +27,13 @@ type Rule = {
     parents: string[];
     children: string[];
     enabled: boolean;
+};
+
+type NetworkBlock = {
+    id: number;
+    name: string;
+    program: string;
+    group: string | null;
 };
 
 type Preset = { slug: string; name: string; description: string };
@@ -52,10 +60,12 @@ const summary = (patterns: string[]) =>
 export default function RingfenceIndex({
     rules,
     presets,
+    networkBlocks,
     groups,
     events,
 }: {
     rules: Rule[];
+    networkBlocks: NetworkBlock[];
     presets: Preset[];
     groups: { id: number; name: string }[];
     events: RingfenceEvent[];
@@ -262,6 +272,100 @@ export default function RingfenceIndex({
                         </Form>
                     </Section>
                 )}
+
+                <Section
+                    title="Internet access"
+                    description="Cut programs off from the network with Windows Firewall rules the agent keeps in place. Removed rules are put back and reported as tamper. Windows only: macOS needs a network extension for this."
+                >
+                    {networkBlocks.length === 0 ? (
+                        <EmptyState title="No programs blocked" />
+                    ) : (
+                        <ul className="divide-y">
+                            {networkBlocks.map((b) => (
+                                <li
+                                    key={b.id}
+                                    className="flex items-center gap-3 px-4 py-2.5"
+                                >
+                                    <div className="min-w-0 flex-1">
+                                        <p className="truncate text-sm font-medium">
+                                            {b.name}
+                                        </p>
+                                        <p className="truncate font-mono text-xs text-muted-foreground">
+                                            {b.program}
+                                        </p>
+                                    </div>
+                                    <span className="text-xs text-muted-foreground">
+                                        {b.group ?? 'All groups'}
+                                    </span>
+                                    {manage && (
+                                        <Button
+                                            size="icon"
+                                            variant="ghost"
+                                            className="size-7"
+                                            aria-label={`Allow ${b.name} on the network`}
+                                            onClick={() =>
+                                                router.delete(
+                                                    destroyNetwork(b.id).url,
+                                                    { preserveScroll: true },
+                                                )
+                                            }
+                                        >
+                                            <Trash2 className="size-4" />
+                                        </Button>
+                                    )}
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                    {manage && (
+                        <Form
+                            {...RingfenceController.blockNetwork.form()}
+                            options={{ preserveScroll: true }}
+                            resetOnSuccess
+                            className="grid gap-3 border-t p-4 sm:grid-cols-[1fr_2fr_auto_auto] sm:items-start"
+                        >
+                            {({ processing, errors }) => (
+                                <>
+                                    <div className="grid gap-1">
+                                        <Input
+                                            name="name"
+                                            placeholder="Name, such as Steam"
+                                            aria-label="Name"
+                                        />
+                                        <InputError message={errors.name} />
+                                    </div>
+                                    <div className="grid gap-1">
+                                        <Input
+                                            name="program"
+                                            className="font-mono"
+                                            placeholder="C:\Program Files (x86)\Steam\steam.exe"
+                                            aria-label="Program path"
+                                        />
+                                        <InputError message={errors.program} />
+                                    </div>
+                                    <NativeSelect
+                                        name="group_id"
+                                        defaultValue=""
+                                        aria-label="Applies to"
+                                    >
+                                        <option value="">All groups</option>
+                                        {groups.map((g) => (
+                                            <option key={g.id} value={g.id}>
+                                                {g.name}
+                                            </option>
+                                        ))}
+                                    </NativeSelect>
+                                    <Button
+                                        variant="outline"
+                                        disabled={processing}
+                                    >
+                                        Block
+                                    </Button>
+                                </>
+                            )}
+                        </Form>
+                    )}
+                </Section>
 
                 <Section
                     title="Recent activity"

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Computer;
+use App\Models\NetworkBlock;
 use App\Models\Policy;
 use App\Models\RingfenceRule;
 use App\Models\StorageDevice;
@@ -65,6 +66,9 @@ final class PolicyBundler
                 'parents' => $r->parents,
                 'children' => $r->children,
             ])->all(),
+            'network_block' => $computer->os === 'windows'
+                ? NetworkBlock::query()->applyingTo($computer)->orderBy('program')->pluck('program')->unique()->values()->all()
+                : [],
         ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
     }
 }
