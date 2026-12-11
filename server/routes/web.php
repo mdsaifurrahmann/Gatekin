@@ -77,6 +77,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('policies', [PolicyController::class, 'index'])->name('policies.index');
     Route::post('policies', [PolicyController::class, 'store'])->name('policies.store');
+    Route::put('policies/wdac/{group}', [PolicyController::class, 'wdac'])->name('policies.wdac');
     Route::put('presets/{preset}', [PresetController::class, 'update'])->name('presets.update');
     Route::delete('policies/{policy}', [PolicyController::class, 'destroy'])->name('policies.destroy');
 

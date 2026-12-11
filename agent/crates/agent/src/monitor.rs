@@ -295,6 +295,9 @@ impl Monitor {
             &identity,
             jiff::Timestamp::now(),
         );
+        if cfg!(windows) && verdict.action == Action::Allowed && verdict.rule_id.is_some() {
+            crate::wdac::remember(&self.shared, &identity);
+        }
         if verdict.should_kill() && !unlocked {
             gatekin_platform::kill(process.pid);
         } else if paused {

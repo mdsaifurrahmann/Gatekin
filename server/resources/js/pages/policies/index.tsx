@@ -20,7 +20,11 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { dateTime, shortHash } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { destroy, index as policiesIndex } from '@/routes/policies';
+import {
+    destroy,
+    index as policiesIndex,
+    wdac as wdacUpdate,
+} from '@/routes/policies';
 import { update as updatePreset } from '@/routes/presets';
 import type { Auth, Scope } from '@/types';
 
@@ -51,7 +55,8 @@ type Preset = {
 type Props = {
     policies: Policy[];
     presets: Preset[];
-    groups: { id: number; name: string }[];
+    groups: { id: number; name: string; wdac_mode: string }[];
+    wdacModes: { value: string; label: string }[];
     computers: { id: number; hostname: string }[];
 };
 
@@ -338,6 +343,7 @@ export default function Policies({
     policies,
     presets,
     groups,
+    wdacModes,
     computers,
 }: Props) {
     const { auth } = usePage<{ auth: Auth }>().props;
@@ -357,6 +363,42 @@ export default function Policies({
             />
             <div className="space-y-6 p-6">
                 <Presets presets={presets} canManage={auth.can.manage} />
+                <Section
+                    title="Windows App Control"
+                    description="Adds Windows' own App Control (WDAC) under the agent on Windows 11. Windows and Microsoft-signed code plus the files your rules approved are allowed. Start with Audit and check for wdac events before you enforce."
+                >
+                    <ul className="divide-y">
+                        {groups.map((g) => (
+                            <li
+                                key={g.id}
+                                className="flex items-center gap-4 px-4 py-3"
+                            >
+                                <p className="min-w-0 flex-1 text-sm font-medium">
+                                    {g.name}
+                                </p>
+                                <NativeSelect
+                                    aria-label={`Windows App Control for ${g.name}`}
+                                    className="w-36"
+                                    value={g.wdac_mode}
+                                    disabled={!auth.can.manage}
+                                    onChange={(e) =>
+                                        router.put(
+                                            wdacUpdate(g.id).url,
+                                            { wdac_mode: e.target.value },
+                                            { preserveScroll: true },
+                                        )
+                                    }
+                                >
+                                    {wdacModes.map((m) => (
+                                        <option key={m.value} value={m.value}>
+                                            {m.label}
+                                        </option>
+                                    ))}
+                                </NativeSelect>
+                            </li>
+                        ))}
+                    </ul>
+                </Section>
                 {scopes.map((scope) => {
                     const rules = policies.filter((p) => p.scope === scope);
 

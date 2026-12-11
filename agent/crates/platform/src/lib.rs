@@ -6,6 +6,7 @@ mod inventory;
 mod notify;
 mod process;
 pub mod service;
+mod shell;
 mod signature;
 mod storage;
 mod system;
@@ -20,6 +21,7 @@ pub use installer::{installer_package, is_installer};
 pub use inventory::{InstalledApp, bundle_executable, installed_software};
 pub use notify::{BlockNotice, notify, prompt_block};
 pub use process::{ProcessInfo, kill, list_processes, resume, suspend};
+pub use shell::powershell;
 pub use signature::{Signature, read_signature};
 pub use storage::{
     StorageDevice, StorageVolume, apply_storage_policy, block_device, has_writable_volume,

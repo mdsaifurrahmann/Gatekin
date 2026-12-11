@@ -150,6 +150,7 @@ mod tests {
             storage: Default::default(),
             ringfence: Vec::new(),
             network_block: Vec::new(),
+            wdac: Default::default(),
         }
     }
 

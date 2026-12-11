@@ -380,6 +380,7 @@ pub fn uninstall(data_dir: &Path, code: &str) -> Result<()> {
     outbox.set_state("released", "1")?;
     // Hand web settings back before the services go away.
     crate::web_dns::restore(&outbox);
+    crate::wdac::remove(&outbox);
     if let Err(e) = gatekin_platform::apply_network_block(&[]) {
         tracing::warn!("could not remove firewall rules: {e:#}");
     }

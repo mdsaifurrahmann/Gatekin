@@ -9,6 +9,7 @@ mod state;
 mod storage;
 mod sync;
 mod update;
+mod wdac;
 mod web_dns;
 
 use anyhow::Result;

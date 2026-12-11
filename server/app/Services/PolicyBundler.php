@@ -66,6 +66,7 @@ final class PolicyBundler
                 'parents' => $r->parents,
                 'children' => $r->children,
             ])->all(),
+            'wdac' => ['mode' => $computer->os === 'windows' ? $computer->group->wdac_mode->value : 'off'],
             'network_block' => $computer->os === 'windows'
                 ? NetworkBlock::query()->applyingTo($computer)->orderBy('program')->pluck('program')->unique()->values()->all()
                 : [],

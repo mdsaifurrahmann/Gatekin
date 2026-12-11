@@ -70,6 +70,8 @@ pub struct Policy {
     /// Programs (full paths) cut off from the network.
     #[serde(default)]
     pub network_block: Vec<String>,
+    #[serde(default)]
+    pub wdac: crate::wdac::WdacPolicy,
 }
 
 /// What happens when a removable storage device is connected.
@@ -139,6 +141,7 @@ impl Policy {
             storage: StoragePolicy::default(),
             ringfence: Vec::new(),
             network_block: Vec::new(),
+            wdac: Default::default(),
         }
     }
 }

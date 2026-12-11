@@ -90,6 +90,7 @@ impl Syncer {
         }
         self.enforce_web();
         self.enforce_network();
+        crate::wdac::enforce(&self.shared);
         self.handle_update(response.update.as_ref());
         for decision in &response.requests {
             self.shared.outbox().resolve_request(

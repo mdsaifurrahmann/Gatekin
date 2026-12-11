@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\PolicyEffect;
 use App\Enums\PolicyMatcher;
 use App\Enums\PolicyScope;
+use App\Enums\WdacMode;
 use App\Models\AuditLog;
 use App\Models\Computer;
 use App\Models\Group;
@@ -47,7 +48,10 @@ class PolicyController extends Controller
                 'rules' => count($p['rules']),
                 'enabled' => Policy::where('preset', $key)->exists(),
             ])->values(),
-            'groups' => Group::orderBy('name')->get(['id', 'name']),
+            'groups' => Group::orderBy('name')->get(['id', 'name', 'wdac_mode'])->map(fn (Group $g) => [
+                'id' => $g->id, 'name' => $g->name, 'wdac_mode' => $g->wdac_mode->value,
+            ]),
+            'wdacModes' => collect(WdacMode::cases())->map(fn (WdacMode $m) => ['value' => $m->value, 'label' => $m->label()]),
             'computers' => Computer::orderBy('hostname')->get(['id', 'hostname']),
         ]);
     }
@@ -87,6 +91,18 @@ class PolicyController extends Controller
         AuditLog::record('policy.created', $policy, ['effect' => $policy->effect->value, 'matcher' => $policy->matcher->value, 'value' => $policy->value]);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => "Rule {$policy->name} created"]);
+
+        return back();
+    }
+
+    public function wdac(Request $request, Group $group): RedirectResponse
+    {
+        $this->authorize('manage');
+
+        $mode = WdacMode::from($request->validate(['wdac_mode' => ['required', Rule::enum(WdacMode::class)]])['wdac_mode']);
+        $group->update(['wdac_mode' => $mode]);
+        AuditLog::record('wdac.mode_changed', $group, ['mode' => $mode->value]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => "Windows App Control in {$group->name}: {$mode->label()}"]);
 
         return back();
     }
