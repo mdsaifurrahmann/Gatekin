@@ -93,11 +93,7 @@ pub fn apply(shared: &Shared, client: &Client, offer: &UpdateOffer) -> Result<Ou
         shared.record(&event);
         bail!("refused release {}: {e}", offer.version);
     }
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&staged, std::fs::Permissions::from_mode(0o755))?;
-    }
+    crate::guard::lock_down(&staged)?;
 
     let installed = installed_binary();
     let running = std::env::current_exe().and_then(|p| p.canonicalize()).ok();

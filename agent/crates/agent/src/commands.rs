@@ -75,16 +75,11 @@ pub fn install(data_dir: &Path, server: Option<&str>, token: Option<&str>) -> Re
         if let Some(parent) = target.parent() {
             std::fs::create_dir_all(parent)?;
         }
-        let staged = target.with_extension("new");
-        std::fs::copy(&current, &staged)
+        crate::guard::install_file(&current, &target)
             .with_context(|| format!("copying agent to {}", target.display()))?;
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            std::fs::set_permissions(&staged, std::fs::Permissions::from_mode(0o755))?;
-        }
-        std::fs::rename(&staged, &target)?;
     }
+    // Also repairs an install made before binaries were locked down.
+    crate::guard::lock_down(&target)?;
     seal(&target, &sealed_binary(data_dir))?;
 
     let mut event = AgentEvent::new("agent.installed");

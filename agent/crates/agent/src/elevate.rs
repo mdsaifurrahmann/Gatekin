@@ -160,9 +160,24 @@ mod server {
                 serde_json::from_str(&line).context("malformed request")?;
             let username = gatekin_platform::user_name(uid);
 
-            let staged = self.stage(&request.path)?;
+            // Resolve links here; never trust the caller's view of the path.
+            let path = request
+                .path
+                .canonicalize()
+                .context("the tool does not exist")?;
+            if !path.is_file() {
+                bail!("{} is not a file", path.display());
+            }
+            if only_root_can_change(&path) {
+                // Nobody but root can swap it, so run it where it is. Apple's own
+                // tools must run in place: macOS kills copies of platform binaries.
+                return self.check_and_run(&path, &request, uid, username);
+            }
+            let staged = self.stage(&path)?;
             let result = self.check_and_run(&staged, &request, uid, username);
-            let _ = std::fs::remove_file(&staged);
+            if let Some(dir) = staged.parent() {
+                let _ = std::fs::remove_dir_all(dir);
+            }
             result
         }
 
@@ -243,7 +258,9 @@ mod server {
                 .output()
                 .context("could not start the tool")?;
             let code = output.status.code();
+            let signal = std::os::unix::process::ExitStatusExt::signal(&output.status);
             data["exit_code"] = serde_json::json!(code);
+            data["signal"] = serde_json::json!(signal);
             event.data = Some(data);
             self.shared.record(&event);
             self.shared.wake();
@@ -256,8 +273,42 @@ mod server {
                 message: String::new(),
                 code,
                 stdout: text(&output.stdout),
-                stderr: text(&output.stderr),
+                stderr: match signal {
+                    Some(signal) => format!(
+                        "{}the tool was stopped by signal {signal}\n",
+                        text(&output.stderr)
+                    ),
+                    None => text(&output.stderr),
+                },
             })
         }
+    }
+
+    /// True when the file and every folder above it belong to root and are
+    /// not writable by group or others, so the caller cannot replace it.
+    pub(super) fn only_root_can_change(path: &Path) -> bool {
+        use std::os::unix::fs::MetadataExt;
+        path.ancestors().all(|p| {
+            std::fs::symlink_metadata(p).is_ok_and(|m| m.uid() == 0 && m.mode() & 0o022 == 0)
+        })
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::server::only_root_can_change;
+    use std::path::Path;
+
+    #[test]
+    fn system_tools_run_in_place_but_user_files_do_not() -> anyhow::Result<()> {
+        if cfg!(target_os = "macos") {
+            assert!(only_root_can_change(Path::new("/usr/bin/id")));
+        }
+        let dir = tempfile::tempdir()?;
+        let tool = dir.path().join("tool");
+        std::fs::write(&tool, b"#!/bin/sh\n")?;
+        assert!(!only_root_can_change(&tool));
+        assert!(!only_root_can_change(Path::new("/does/not/exist")));
+        Ok(())
     }
 }

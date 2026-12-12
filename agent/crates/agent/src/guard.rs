@@ -59,15 +59,29 @@ pub fn seal(binary: &Path, sealed: &Path) -> Result<()> {
     install_file(binary, sealed).with_context(|| format!("sealing {}", sealed.display()))
 }
 
+/// Make an agent binary owned by root and writable only by root. On macOS a
+/// copy keeps the source file's owner, so without this a binary copied from a
+/// user's folder stays replaceable by that user while it runs as root.
+pub fn lock_down(path: &Path) -> Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if gatekin_platform::current_uid() == Some(0) {
+            std::os::unix::fs::chown(path, Some(0), Some(0))
+                .with_context(|| format!("making {} owned by root", path.display()))?;
+        }
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755))?;
+    }
+    #[cfg(not(unix))]
+    let _ = path;
+    Ok(())
+}
+
 /// Copy `source` over `target` without leaving a half-written file behind.
 pub fn install_file(source: &Path, target: &Path) -> Result<()> {
     let staged = target.with_extension("restore");
     std::fs::copy(source, &staged)?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&staged, std::fs::Permissions::from_mode(0o755))?;
-    }
+    lock_down(&staged)?;
     #[cfg(windows)]
     if target.exists() {
         // A running executable cannot be overwritten on Windows, but it can be renamed.
