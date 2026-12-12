@@ -88,7 +88,11 @@ pub fn install(data_dir: &Path, server: Option<&str>, token: Option<&str>) -> Re
 
     let mut event = AgentEvent::new("agent.installed");
     event.data = Some(serde_json::json!({ "version": env!("CARGO_PKG_VERSION") }));
-    Outbox::open(&outbox_path(data_dir))?.push(&event)?;
+    let outbox = Outbox::open(&outbox_path(data_dir))?;
+    outbox.push(&event)?;
+    // Reinstalling restarts the running agent; that is not tamper.
+    crate::guard::expect_stop(&outbox);
+    drop(outbox);
 
     gatekin_platform::service::install(&watchdog_spec(data_dir))?;
     gatekin_platform::service::install(&agent_spec(data_dir))?;
@@ -126,6 +130,7 @@ pub fn run(data_dir: PathBuf, args: RunArgs, stop: Option<Receiver<()>>) -> Resu
         serde_json::json!({ "version": env!("CARGO_PKG_VERSION"), "mode": shared.active().policy.mode.as_str() }),
     );
     shared.record(&started);
+    crate::guard::note_start(&shared.outbox());
     tracing::info!(device = %shared.config.device_id, mode = shared.active().policy.mode.as_str(), "agent started");
 
     let monitor = Monitor::new(
@@ -179,6 +184,7 @@ pub fn run(data_dir: PathBuf, args: RunArgs, stop: Option<Receiver<()>>) -> Resu
 
     Syncer::new(Arc::clone(&shared))?.run(wake_rx, &stop);
     let _ = monitor.join();
+    crate::guard::note_clean_stop(&shared.outbox());
     Ok(())
 }
 

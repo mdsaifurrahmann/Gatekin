@@ -130,6 +130,48 @@ pub fn peer_uid(stream: &std::os::unix::net::UnixStream) -> Option<u32> {
     (rc == 0).then_some(uid)
 }
 
+/// Identifies the current boot, so a restart after a reboot can be told apart
+/// from one after the agent was stopped while the computer kept running.
+#[cfg(target_os = "macos")]
+pub fn boot_id() -> Option<String> {
+    let mut tv = libc::timeval {
+        tv_sec: 0,
+        tv_usec: 0,
+    };
+    let mut size = std::mem::size_of::<libc::timeval>();
+    // SAFETY: the name is NUL-terminated and `tv`/`size` describe a valid buffer.
+    let rc = unsafe {
+        libc::sysctlbyname(
+            c"kern.boottime".as_ptr(),
+            (&mut tv as *mut libc::timeval).cast(),
+            &mut size,
+            std::ptr::null_mut(),
+            0,
+        )
+    };
+    (rc == 0 && tv.tv_sec > 0).then(|| tv.tv_sec.to_string())
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
+pub fn boot_id() -> Option<String> {
+    std::fs::read_to_string("/proc/sys/kernel/random/boot_id")
+        .ok()
+        .map(|s| s.trim().to_string())
+}
+
+#[cfg(windows)]
+pub fn boot_id() -> Option<String> {
+    use windows_sys::Win32::System::SystemInformation::GetTickCount64;
+    // SAFETY: no arguments, no side effects.
+    let up = unsafe { GetTickCount64() } / 1000;
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()?
+        .as_secs();
+    // Rounded so clock jitter between calls does not look like a new boot.
+    Some(((now - up) / 60).to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

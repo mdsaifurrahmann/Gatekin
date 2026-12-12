@@ -143,6 +143,59 @@ impl BinaryGuard {
     }
 }
 
+const RUNNING_KEY: &str = "running_boot";
+const STOP_EXPECTED_KEY: &str = "stop_expected";
+/// How long a stop announced by install or uninstall stays expected.
+const STOP_GRACE_SECS: i64 = 15 * 60;
+
+/// Whether the previous run ended without a clean stop while the computer
+/// kept running: same boot, and no install or update announced the stop.
+fn stopped_uncleanly(previous: Option<&str>, current: Option<&str>, announced: bool) -> bool {
+    !announced && current.is_some() && previous == current
+}
+
+/// Mark that a stop is coming from Gatekin itself (install, reinstall).
+pub fn expect_stop(outbox: &Outbox) {
+    let _ = outbox.set_state(
+        STOP_EXPECTED_KEY,
+        &jiff::Timestamp::now().as_second().to_string(),
+    );
+}
+
+/// Call once at agent start. Reports a kill or crash that launchd or the
+/// service manager recovered from too quickly for the watchdog to notice.
+pub fn note_start(outbox: &Outbox) {
+    let state = |key: &str| {
+        outbox
+            .get_state(key)
+            .ok()
+            .flatten()
+            .filter(|v| !v.is_empty())
+    };
+    let now = jiff::Timestamp::now().as_second();
+    let announced = state(STOP_EXPECTED_KEY)
+        .and_then(|at| at.parse::<i64>().ok())
+        .is_some_and(|at| (0..=STOP_GRACE_SECS).contains(&(now - at)))
+        || state("update_expect").is_some()
+        || state("update_from").is_some();
+    let current = gatekin_platform::boot_id();
+    if stopped_uncleanly(state(RUNNING_KEY).as_deref(), current.as_deref(), announced) {
+        tracing::warn!("the agent was stopped without a clean shutdown");
+        tamper(
+            outbox,
+            "agent",
+            "the agent was stopped without a clean shutdown and restarted",
+        );
+    }
+    let _ = outbox.set_state(STOP_EXPECTED_KEY, "");
+    let _ = outbox.set_state(RUNNING_KEY, current.as_deref().unwrap_or(""));
+}
+
+/// Call when the agent stops cleanly (Windows service stop).
+pub fn note_clean_stop(outbox: &Outbox) {
+    let _ = outbox.set_state(RUNNING_KEY, "");
+}
+
 fn tamper(outbox: &Outbox, subject: &str, detail: &str) {
     let mut event = AgentEvent::new("agent.tamper");
     event.action = Some("detected".into());
@@ -263,5 +316,14 @@ mod tests {
             None
         );
         Ok(())
+    }
+
+    #[test]
+    fn unclean_stop_only_within_one_boot_and_without_notice() {
+        assert!(super::stopped_uncleanly(Some("100"), Some("100"), false));
+        assert!(!super::stopped_uncleanly(Some("100"), Some("100"), true));
+        assert!(!super::stopped_uncleanly(Some("90"), Some("100"), false));
+        assert!(!super::stopped_uncleanly(None, Some("100"), false));
+        assert!(!super::stopped_uncleanly(None, None, false));
     }
 }
