@@ -4,6 +4,7 @@ use App\Models\Computer;
 use App\Models\Event;
 use App\Models\Software;
 use App\Models\User;
+use Illuminate\Support\Str;
 
 function app_item(string $name, ?string $version = '1.0', array $extra = []): array
 {
@@ -81,4 +82,21 @@ it('stores hardening results and shows them per computer and fleet-wide', functi
 it('rejects unknown hardening checks', function () {
     agentCall(Computer::factory()->create(), 'POST', route('agent.inventory'), ['software' => [], 'hardening' => ['nope' => true]])
         ->assertUnprocessable();
+});
+
+it('does not repeat installs the agent already reported as they happened', function () {
+    $computer = Computer::factory()->create();
+    agentCall($computer, 'POST', route('agent.inventory'), ['software' => [app_item('Slack', '4.41')]]);
+
+    agentCall($computer, 'POST', route('agent.events'), ['events' => [[
+        'uuid' => (string) Str::uuid(), 'type' => 'install.detected', 'action' => 'detected', 'severity' => 'warning',
+        'occurred_at' => now()->toIso8601String(), 'data' => ['name' => 'AppCleaner', 'version' => '3.7.0', 'approved' => false],
+    ]]])->assertOk();
+
+    agentCall($computer, 'POST', route('agent.inventory'), ['software' => [
+        app_item('Slack', '4.41'), app_item('AppCleaner', '3.7.0'), app_item('Zoom', '6.2'),
+    ]])->assertOk();
+
+    expect(Event::where('type', 'install.detected')->get()->map(fn ($e) => [$e->data['name'], $e->severity])->sortBy(0)->values()->all())
+        ->toBe([['AppCleaner', 'warning'], ['Zoom', 'info']]);
 });

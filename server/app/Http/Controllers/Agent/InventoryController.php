@@ -65,6 +65,15 @@ class InventoryController extends Controller
                 $gone->delete();
             }
 
+            // The agent's install watcher reports changes as they happen, with
+            // the approval status; only fill in what it did not already report.
+            $events = array_values(array_filter($events, fn (array $e) => ! Event::query()
+                ->where('computer_id', $computer->id)
+                ->where('type', $e['type'])
+                ->where('data->name', json_decode((string) $e['data'], true)['name'] ?? '')
+                ->where('occurred_at', '>=', $now->copy()->subDays(7))
+                ->exists()));
+
             if (! $firstReport && $events !== []) {
                 Event::insert($events);
             }
