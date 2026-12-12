@@ -75,12 +75,16 @@ pub fn install(data_dir: &Path, server: Option<&str>, token: Option<&str>) -> Re
         if let Some(parent) = target.parent() {
             std::fs::create_dir_all(parent)?;
         }
+        // Seal first: a running guard restores the installed binary from the
+        // sealed copy, so sealing second would let it put the old one back.
+        seal(&current, &sealed_binary(data_dir))?;
         crate::guard::install_file(&current, &target)
             .with_context(|| format!("copying agent to {}", target.display()))?;
+    } else {
+        seal(&target, &sealed_binary(data_dir))?;
     }
     // Also repairs an install made before binaries were locked down.
     crate::guard::lock_down(&target)?;
-    seal(&target, &sealed_binary(data_dir))?;
 
     let mut event = AgentEvent::new("agent.installed");
     event.data = Some(serde_json::json!({ "version": env!("CARGO_PKG_VERSION") }));
