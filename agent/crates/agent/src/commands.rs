@@ -15,7 +15,7 @@ use crate::state::{Shared, load_cached_policy, load_config, outbox_path};
 use crate::storage::StorageGuard;
 use crate::sync::Syncer;
 
-fn harden(dir: &Path) -> Result<()> {
+pub(crate) fn harden(dir: &Path) -> Result<()> {
     std::fs::create_dir_all(dir)?;
     #[cfg(unix)]
     {

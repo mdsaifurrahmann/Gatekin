@@ -196,6 +196,75 @@ pub fn note_clean_stop(outbox: &Outbox) {
     let _ = outbox.set_state(RUNNING_KEY, "");
 }
 
+/// What the guard keeps so it can rebuild a deleted install folder: an open
+/// handle to the sealed binary (its contents survive the file being deleted)
+/// and the enrollment config. Refreshed every check, so updates are picked up.
+#[derive(Default)]
+pub struct Vault {
+    binary: Option<std::fs::File>,
+    config: Option<Vec<u8>>,
+}
+
+impl Vault {
+    fn remember(&mut self, data_dir: &Path, sealed: &Path) {
+        if let Ok(file) = std::fs::File::open(sealed) {
+            self.binary = Some(file);
+        } else if self.binary.is_none()
+            && let Ok(file) = std::fs::File::open(installed_binary())
+        {
+            self.binary = Some(file);
+        }
+        if let Ok(bytes) = std::fs::read(gatekin_client::AgentConfig::path(data_dir)) {
+            self.config = Some(bytes);
+        }
+    }
+
+    /// Puts back the config and the sealed binary when they are gone.
+    /// Returns what was rebuilt, if anything.
+    pub fn restore(&mut self, data_dir: &Path, sealed: &Path) -> Result<Option<String>> {
+        let config_path = gatekin_client::AgentConfig::path(data_dir);
+        let mut rebuilt = Vec::new();
+        if !config_path.exists()
+            && let Some(bytes) = &self.config
+        {
+            crate::commands::harden(data_dir)?;
+            let tmp = config_path.with_extension("toml.restore");
+            std::fs::write(&tmp, bytes)?;
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o600))?;
+            }
+            std::fs::rename(&tmp, &config_path)?;
+            rebuilt.push("enrollment");
+        }
+        if !sealed.exists()
+            && let Some(file) = &mut self.binary
+        {
+            use std::io::{Seek, SeekFrom};
+            if let Some(dir) = sealed.parent() {
+                std::fs::create_dir_all(dir)?;
+            }
+            let staged = sealed.with_extension("restore");
+            file.seek(SeekFrom::Start(0))?;
+            let mut out = std::fs::File::create(&staged)?;
+            std::io::copy(file, &mut out)?;
+            out.sync_all()?;
+            drop(out);
+            lock_down(&staged)?;
+            std::fs::rename(&staged, sealed)?;
+            rebuilt.push("sealed copy");
+        }
+        self.remember(data_dir, sealed);
+        Ok((!rebuilt.is_empty()).then(|| {
+            format!(
+                "Gatekin files were deleted, rebuilt the {}",
+                rebuilt.join(" and ")
+            )
+        }))
+    }
+}
+
 fn tamper(outbox: &Outbox, subject: &str, detail: &str) {
     let mut event = AgentEvent::new("agent.tamper");
     event.action = Some("detected".into());
@@ -208,14 +277,45 @@ pub fn watch(peer: ServiceSpec, data_dir: &Path, stop: &AtomicBool) {
     tracing::info!(peer = peer.name, "guard started");
     let mut binary = BinaryGuard::default();
     let sealed = sealed_binary(data_dir);
+    let mut vault = Vault::default();
+    vault.remember(data_dir, &sealed);
+    // Sticky: once uninstall releases the agent, deleted files stay deleted.
+    let mut released = false;
     while !stop.load(Ordering::Relaxed) {
+        let rebuilt = if released {
+            None
+        } else {
+            vault.restore(data_dir, &sealed).unwrap_or_else(|e| {
+                tracing::error!("could not rebuild deleted Gatekin files: {e:#}");
+                None
+            })
+        };
         let outbox = Outbox::open(&outbox_path(data_dir));
-        let released = outbox
-            .as_ref()
-            .ok()
-            .and_then(|o| o.get_state("released").ok().flatten())
-            .as_deref()
-            == Some("1");
+        released = released
+            || outbox
+                .as_ref()
+                .ok()
+                .and_then(|o| o.get_state("released").ok().flatten())
+                .as_deref()
+                == Some("1");
+        if let Some(detail) = &rebuilt {
+            tracing::warn!(%detail, "rebuilt deleted Gatekin files");
+            if let Ok(outbox) = &outbox {
+                tamper(outbox, "files", detail);
+                // The agent's open database was deleted with the folder; restart
+                // it so it picks up the rebuilt one and sends this report.
+                expect_stop(outbox);
+            }
+            if peer.name == AGENT_SERVICE {
+                crate::update::restart_peer(false);
+            } else {
+                // We are the agent: exit and let the service manager restart us.
+                drop(outbox);
+                // Give the watchdog a moment to put the binary back first.
+                let _ = binary.check(&installed_binary(), &sealed);
+                std::process::exit(75);
+            }
+        }
         if !released && peer.name == AGENT_SERVICE {
             if let Ok(outbox) = &outbox {
                 match crate::update::rollback_if_unhealthy(outbox, data_dir, &installed_binary()) {
@@ -304,6 +404,33 @@ mod tests {
         );
         assert_eq!(std::fs::read(&target)?, b"real agent");
         assert_eq!(guard.check(&target, &sealed)?, None);
+        Ok(())
+    }
+
+    #[test]
+    fn rebuilds_a_deleted_data_folder_from_memory() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let data = dir.path().join("data");
+        let sealed = data.join("sealed").join("gatekin");
+        std::fs::create_dir_all(data.join("sealed"))?;
+        std::fs::write(&sealed, b"real agent")?;
+        std::fs::write(gatekin_client::AgentConfig::path(&data), b"device = 1")?;
+        let mut vault = Vault::default();
+        vault.remember(&data, &sealed);
+        assert_eq!(vault.restore(&data, &sealed)?, None);
+
+        std::fs::remove_dir_all(&data)?;
+        let detail = vault.restore(&data, &sealed)?;
+        assert_eq!(
+            detail.as_deref(),
+            Some("Gatekin files were deleted, rebuilt the enrollment and sealed copy")
+        );
+        assert_eq!(std::fs::read(&sealed)?, b"real agent");
+        assert_eq!(
+            std::fs::read(gatekin_client::AgentConfig::path(&data))?,
+            b"device = 1"
+        );
+        assert_eq!(vault.restore(&data, &sealed)?, None);
         Ok(())
     }
 
